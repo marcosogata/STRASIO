@@ -75,7 +75,7 @@ QPushButton:focus {{ border: 2px solid {BLUE}; }}
 QPushButton:disabled {{ color: {DISABLED}; border-color: {LINE}; }}
 QPushButton:default {{ background: {ACTIVE}; font-weight: 600; }}
 QTableWidget {{ background: white; border: 1px solid {FIELD_LINE}; gridline-color: {TABLE_LINE};
-    selection-background-color: {SELECTED}; }}
+    selection-background-color: {SELECTED}; selection-color: {INK}; }}
 QTableWidget::item {{ border-bottom: 1px solid {TABLE_LINE}; padding: 0 5px; }}
 QTableWidget::item:selected {{ background: {SELECTED}; }}
 QHeaderView::section {{ background: {HEADER}; border: 0; border-bottom: 1px solid {FIELD_LINE};

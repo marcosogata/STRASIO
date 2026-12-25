@@ -265,21 +265,34 @@ def test_failure_is_shown(dialog):
         red = dialog.results.item(row, 0).foreground().color().name().upper() == theme.FAIL
         assert red == (check.ratio > 1)
     assert dialog.results.currentRow() == 0
-    assert _has_colour(dialog.results, theme.FAIL, (0, 22, 150, 20)), "also when selected"
+    assert _has_text(dialog.results, (4, 24, 120, 16), _red), "also when selected"
 
 
-def _pixels(widget, box):
+def _has_text(widget, box, matches):
+    """Whether some pixel of the box has a colour, given as a condition on red, green, blue."""
     left, top, width, height = box
     image = widget.grab().toImage()
-    return {
-        image.pixelColor(x, y).name().upper()
+    colours = (
+        image.pixelColor(x, y).getRgb()[:3]
         for x in range(left, left + width)
         for y in range(top, top + height)
-    }
+    )
+    return any(matches(*colour) for colour in colours)
 
 
-def _has_colour(widget, colour, box):
-    return colour in _pixels(widget, box)
+def _red(red, green, blue):
+    return red > 170 and green < 110 and blue < 110
+
+
+def _dark(red, green, blue):
+    return max(red, green, blue) < 110
+
+
+def test_chosen_load_can_be_read(dialog):
+    for row in range(2):
+        dialog.loads.selectRow(row)
+        box = (4, dialog.loads.horizontalHeader().height() + 22 * row + 3, 90, 16)
+        assert _has_text(dialog.loads, box, _dark)
 
 
 def test_sketch_draws_the_combination_that_governs_bending(dialog):

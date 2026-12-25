@@ -244,7 +244,7 @@ class BeamDialog(QDialog):
         layout.setSpacing(5)
         self.loads = QTableWidget(0, 3)
         self.loads.setFont(theme.font())
-        self.loads.setFixedHeight(92)
+        self.loads.setFixedHeight(114)
         _set_up_table(self.loads)
         header = self.loads.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
