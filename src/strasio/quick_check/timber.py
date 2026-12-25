@@ -337,8 +337,9 @@ def _lateral_checks(
     """Lateral stability, also when bending acts with other effects.
 
     6.5.6 addresses bending alone in one plane. Applying it to combined effects
-    adds a safeguard that 6.5.5 does not have. The stress includes the axial
-    compression, because the clause limits the largest compressive stress.
+    adds a safeguard that 6.5.5 does not have. When the stress condition
+    decides, the stress includes the axial compression. When L1/b alone meets
+    the clause, the ratio does not depend on the axial force, which 6.5.5 covers.
     """
     section = member.section
     sigma_c = max(-forces.N, 0) / net_area
