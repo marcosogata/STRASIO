@@ -453,3 +453,92 @@ def test_given_forces_report_everything_they_leave_out(beam):
 def test_bearing_length_must_fit_in_the_beam(beam):
     with pytest.raises(ValueError, match="bearing_length"):
         check_beam(beam, {DEAD: 1.0}, 1, bearing_length=2001)
+
+
+def test_default_unbraced_length_is_the_member_length_not_the_buckling_length():
+    member = Member(
+        section=RectangularSection(50, 200),
+        material=structural_class("C24"),
+        length=3000,
+        effective_length_x=500,
+        effective_length_y=500,
+    )
+    default = check_forces(member, Forces(Mx=1e6), "long", 1)
+    whole = check_forces(member, Forces(Mx=1e6), "long", 1, unbraced_length=3000)
+    assert default["lateral stability"] == whole["lateral stability"]
+    for load in (0.3, -0.3):
+        options = {"include_self_weight": False}
+        default = check_beam(member, {DEAD: load}, 1, **options)
+        whole = check_beam(
+            member, {DEAD: load}, 1, unbraced_length=3000, unbraced_length_uplift=3000, **options
+        )
+        assert default["lateral stability"] == whole["lateral stability"]
+
+
+def test_lateral_stability_takes_the_axial_stress_on_the_net_area():
+    member = Member(
+        section=RectangularSection(50, 400), material=structural_class("C24"), length=6000
+    )
+    alone = check_forces(member, Forces(Mx=8e6), "long", 1)["lateral stability"].ratio
+    loaded = check_forces(member, Forces(N=-30e3, Mx=8e6), "long", 1, net_area=10_000)
+    assert loaded["lateral stability"].ratio / alone == pytest.approx((6 + 3) / 6)
+
+
+@pytest.mark.parametrize("moments", [(2e5, 1e6), (1e6, 2e5)])
+def test_slender_square_member_keeps_the_worst_plane(moments):
+    pole = Member(
+        section=RectangularSection(60, 60), material=structural_class("C24"), length=20_000
+    )
+    both = check_forces(pole, Forces(Mx=moments[0], My=moments[1]), "long", 1)
+    worst = check_forces(pole, Forces(Mx=1e6), "long", 1)
+    assert both["lateral stability"].ratio == pytest.approx(worst["lateral stability"].ratio)
+
+
+@pytest.mark.parametrize(
+    ("section", "item"),
+    [(RectangularSection(200, 80), "weak axis"), (CircularSection(200), "6.5.7")],
+)
+def test_uplift_does_not_hide_the_other_omissions(section, item):
+    member = Member(section=section, material=structural_class("C24"), length=3000)
+    report = check_beam(member, {WIND: -2.0}, 1, include_self_weight=False)
+    assert any(item in left_out for left_out in report.not_checked)
+    assert any("uplift" in left_out for left_out in report.not_checked)
+
+
+def test_bearing_is_reported_as_left_out_when_only_uplift_acts(beam):
+    report = check_beam(beam, {WIND: -2.0}, 1, include_self_weight=False, bearing_length=80)
+    assert any("bearing" in item for item in report.not_checked)
+
+
+@pytest.mark.parametrize("forces", [Forces(Vx=1e3, T=1e4), Forces(Vy=1e3, T=1e4)])
+def test_torsion_with_shear_is_reported(beam, forces):
+    report = check_forces(beam, forces, "long", 1)
+    assert any("acting together" in item for item in report.not_checked)
+
+
+def test_camber_adds_to_a_final_deflection_that_is_upward(beam):
+    loads = {DEAD: 1.0, LIVE: -9.0}
+    report = check_beam(beam, loads, 1, include_self_weight=False, camber=1)
+    assert report["net final deflection"].demand == pytest.approx(
+        report["final deflection"].demand + 1
+    )
+
+
+def test_camber_needs_a_downward_permanent_deflection(beam):
+    with pytest.raises(ValueError, match="camber"):
+        check_beam(beam, {DEAD: -1.0, LIVE: 3.0}, 1, include_self_weight=False, camber=1)
+
+
+@pytest.mark.parametrize("value", [0, -1, nan, inf])
+def test_invalid_lengths_and_areas_are_rejected(beam, value):
+    with pytest.raises(ValueError, match="net_area"):
+        check_forces(beam, Forces(N=1e3), "long", 1, net_area=value)
+    for name in ("unbraced_length", "unbraced_length_uplift", "bearing_length"):
+        with pytest.raises(ValueError, match=name):
+            check_beam(beam, {DEAD: 1.0}, 1, **{name: value})
+
+
+def test_bearing_needs_a_rectangular_section():
+    log = Member(section=CircularSection(200), material=structural_class("D30"), length=3000)
+    with pytest.raises(ValueError, match="rectangular"):
+        check_beam(log, {DEAD: 1.0}, 1, bearing_length=80)
