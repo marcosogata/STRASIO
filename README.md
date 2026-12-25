@@ -97,4 +97,6 @@ STRASIO supports engineering work and does not replace the judgement of a qualif
 
 ## License
 
-[GNU General Public License v3.0](LICENSE).
+The code and the technical documents are licensed under the [GNU General Public License v3.0](LICENSE).
+
+The STRASIO name and logo, including the files in [docs/marca](docs/marca/README.md), are not covered by that license. You may use them, unaltered, to refer to the project, for example in papers, classes and links. A modified version of STRASIO must be distributed under a different name and logo.

@@ -63,3 +63,12 @@ O ícone do programa está na pasta [`icone`](icone): o logo colorido sobre um q
 - Não gire nem deforme o símbolo inteiro.
 - Não troque as cores entre os níveis.
 - Não redesenhe os contornos à mão: use os arquivos SVG.
+
+## Direitos sobre o nome e o logotipo
+
+O nome STRASIO, o logotipo e os arquivos desta pasta não fazem parte da licença GPL-3.0, que vale para o código e os documentos técnicos do projeto.
+
+- **Pode:** usar o nome e o logotipo, sem alteração, para se referir ao projeto, como em artigos, aulas e links.
+- **Não pode:** distribuir uma versão modificada do programa com o nome ou o logotipo do STRASIO, nem sugerir que o projeto apoia outro produto.
+
+Quem modificar o programa continua livre para distribuí-lo conforme a GPL-3.0, com outro nome e outro logotipo.
