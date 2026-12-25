@@ -547,7 +547,7 @@ class BeamDialog(QDialog):
         self.calculation_box.setTitle(f"Conta: {text.check_name(check.name).lower()}")
         lines = "".join(
             f'<tr><td style="padding-right: 10px">{escape(name)}</td>'
-            f'<td align="right">{calculation}</td></tr>'
+            f'<td align="right" style="white-space: nowrap">{calculation}</td></tr>'
             for name, calculation in text.summary_steps(check)
         )
         self.calculation.setHtml(
