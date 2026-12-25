@@ -13,6 +13,8 @@ _MASCULINE = {"maximum length", "shear"}
 def percentage(ratio: float) -> str:
     """Utilisation. Never shows 100% for a check that fails."""
     percent = 100 * ratio
+    if percent > 999:
+        return ">999%"
     if ratio > 1 and percent < 100.5:
         return ">100%"
     return f"{number(percent, 0)}%"
@@ -37,9 +39,9 @@ def demand_and_limit(check: Check) -> str:
     if check.demand is not None and check.capacity is not None:
         demand, capacity, unit = check.demand, check.capacity, check.unit
         if check.name == "minimum area":
-            return f"{_round(capacity / 100)} ≥ {_round(demand / 100)} cm²"
+            return _at_least(capacity / 100, demand / 100, "cm²")
         if check.name == "minimum thickness":
-            return f"{_round(capacity / 10)} ≥ {_round(demand / 10)} cm"
+            return _at_least(capacity / 10, demand / 10, "cm")
     elif check.steps and check.steps[-1].formula.count("/") == 1:
         first, second = check.steps[-1].inputs
         demand, capacity, unit = first.value, second.value, first.unit
@@ -50,8 +52,8 @@ def demand_and_limit(check: Check) -> str:
     return f"{text} {unit}" if unit else text
 
 
-def _round(value: float) -> str:
-    return number(float(f"{value:.1f}"))
+def _at_least(value: float, minimum: float, unit: str) -> str:
+    return f"{number(value)} {'≥' if value >= minimum else '<'} {number(minimum)} {unit}"
 
 
 def summary_steps(check: Check) -> list[tuple[str, str]]:

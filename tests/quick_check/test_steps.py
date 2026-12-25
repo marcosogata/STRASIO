@@ -5,13 +5,13 @@ from math import pi, sqrt
 from pathlib import Path
 
 import pytest
-from random_cases import DEAD, actions_report, beam_report, forces_report
+from random_cases import DEAD, LIVE, WIND, actions_report, beam_report, forces_report
 
 from strasio.codes.nbr7190 import structural_class
 from strasio.codes.nbr7190.deflection import DeflectionLimits
 from strasio.core import LoadDuration, Member, RectangularSection, Supports
 from strasio.core.report import Stage
-from strasio.quick_check import Forces, check_beam, check_forces
+from strasio.quick_check import Forces, check_actions, check_beam, check_forces
 from strasio.quick_check._steps import _WRITERS
 
 FUNCTIONS = {"abs": abs, "max": max, "min": min, "pi": pi, "sqrt": sqrt}
@@ -134,6 +134,51 @@ def test_limits_given_by_the_user():
         assert report["final deflection"].steps[-2].clause == "Table 21, INT-08"
 
 
+def _limit_clauses(supports, limits):
+    beam = Member(
+        section=RectangularSection(150, 400), material=structural_class("C24"), length=5000
+    )
+    report = check_beam(beam, {DEAD: 1}, 1, supports=supports, limits=limits)
+    names = ("instantaneous deflection", "final deflection", "net final deflection")
+    return [report[name].steps[-2].clause for name in names]
+
+
+@pytest.mark.parametrize(
+    ("supports", "loose", "strict"),
+    [
+        (Supports.PINNED_PINNED, (300, 150, 250), (500, 300, 350)),
+        (Supports.FIXED_FIXED, (300, 150, 250), (500, 300, 350)),
+        (Supports.FIXED_PINNED, (300, 150, 250), (500, 300, 350)),
+        (Supports.CANTILEVER, (150, 75, 125), (250, 150, 175)),
+    ],
+)
+def test_table_21_is_cited_only_inside_its_ranges(supports, loose, strict):
+    def limits(values, change=0):
+        instantaneous, final, net_final = (value + change for value in values)
+        return DeflectionLimits(instantaneous=instantaneous, final=final, net_final=net_final)
+
+    fixed = supports in (Supports.FIXED_FIXED, Supports.FIXED_PINNED)
+    extra = ", INT-18" if fixed else ""
+    assert _limit_clauses(supports, limits(loose, -1)) == [""] * 3
+    assert _limit_clauses(supports, limits(loose)) == [f"Table 21{extra}"] * 3
+    assert _limit_clauses(supports, limits(strict)) == [f"Table 21, INT-08{extra}"] * 3
+    assert _limit_clauses(supports, limits(strict, 1)) == [""] * 3
+
+
+def test_steps_credit_each_load_to_its_action():
+    beam = Member(
+        section=RectangularSection(150, 400), material=structural_class("C24"), length=5000
+    )
+    report = check_beam(beam, {DEAD: 1.5, LIVE: 2.5}, 1)
+    steps = report["bending"].steps
+    found = {step.subject: step.result.value for step in steps if step.subject}
+    assert found == {DEAD.name: 1.5, LIVE.name: 2.5, "self-weight": pytest.approx(0.2472, abs=1e-4)}
+    forces = {DEAD: Forces(Mx=1e6), LIVE: Forces(Mx=2e6), WIND: Forces(Mx=3e6)}
+    steps = check_actions(beam, forces, 1)["bending"].steps
+    found = {step.subject: step.result.value for step in steps if step.subject}
+    assert found == {DEAD.name: 1e6, LIVE.name: 2e6, WIND.name: 3e6}
+
+
 def test_lateral_stability_exactly_at_the_limit():
     """Rounding must not lead the steps to the other condition of 6.5.6."""
     member = Member(
@@ -156,6 +201,7 @@ def test_unknown_shear_strength_uses_the_compressive_strength():
     report = check_beam(beam, {DEAD: 1}, 1)
     _verify(report)
     assert "0.12 * fc0_d" in {step.formula for step in report["shear"].steps}
+    assert "6.4.2, INT-02" in {step.clause for step in report["shear"].steps}
 
     hardwood = {**values, "fv_k": None, "wood_type": "hardwood"}
     beam = Member(section=beam.section, material=type(timber)(**hardwood), length=5000)
