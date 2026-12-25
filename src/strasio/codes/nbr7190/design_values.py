@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from strasio.codes.nbr7190.moisture import MoistureClass
-from strasio.codes.nbr7190.timber import Timber
+from strasio.codes.nbr7190.timber import Timber, WoodType
 from strasio.core.duration import LoadDuration
 
 GAMMA_NORMAL = 1.4
@@ -69,12 +69,18 @@ def design_values(
     Glued laminated timber also needs kmod3 (INT-03), which is not covered yet.
     """
     factor = kmod(duration, moisture)
+    fc0_d = factor * timber.fc0_k / GAMMA_NORMAL
+    if timber.fv_k is not None:
+        fv_d = factor * timber.fv_k / GAMMA_SHEAR
+    else:
+        # 6.4.2, only without a known shear strength (INT-02).
+        fv_d = (0.12 if timber.wood_type is WoodType.SOFTWOOD else 0.10) * fc0_d
     return DesignValues(
         timber=timber,
         kmod=factor,
         fm_d=factor * timber.fm_k / GAMMA_NORMAL,
         ft0_d=factor * timber.ft0_k / GAMMA_NORMAL,
-        fc0_d=factor * timber.fc0_k / GAMMA_NORMAL,
-        fv_d=factor * timber.fv_k / GAMMA_SHEAR,
+        fc0_d=fc0_d,
+        fv_d=fv_d,
         E_ef=factor * timber.E,
     )
