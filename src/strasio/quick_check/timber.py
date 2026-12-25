@@ -34,11 +34,14 @@ from strasio.core.section import RectangularSection
 SELF_WEIGHT = PermanentAction("self-weight", PermanentType.TIMBER_PRECAST_OR_INDUSTRIALISED)
 
 _ALWAYS_OUT = (
-    "connections and holes, except the net area given for tension",
+    "connections",
+    "holes, except the net area given for axial forces",
     "grain inclined more than 6 degrees",
     "notches",
     "fire",
 )
+_BEARING = "bearing on the supports"
+_SUPPORT_ROTATION = "rotation of the beam prevented at the supports (6.5.6)"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,26 +82,31 @@ def check_forces(
     """Check a member under design forces from one combination.
 
     ``duration`` is the class of the leading variable action. ``net_area``
-    deducts holes in tension. ``unbraced_length`` is the distance between
+    deducts holes from the area that resists the axial force. In compression,
+    the moments given must include those from eccentricity and initial
+    curvature (INT-17). ``unbraced_length`` is the distance between
     lateral supports of the compressed edge in bending, by default the member
     length. ``secondary`` relaxes the minimum dimensions.
     """
-    timber = _timber_of(member)
-    values = design_values(timber, duration, moisture)
-    section = member.section
-    if net_area is not None:
-        require_positive(net_area=net_area)
-        if net_area > section.area:
-            raise ValueError(f"net_area ({net_area}) is greater than the area ({section.area})")
-    if unbraced_length is not None:
-        require_positive(unbraced_length=unbraced_length)
+    area = member.section.area
+    if net_area is None:
+        net_area = area
+    require_positive(net_area=net_area)
+    if net_area > area:
+        raise ValueError(f"net_area ({net_area}) is greater than the area ({area})")
+    if unbraced_length is None:
+        unbraced_length = member.length
+    require_positive(unbraced_length=unbraced_length)
 
-    checks = _dimension_checks(member, forces, secondary)
-    checks += _normal_stress_checks(member, forces, values, net_area)
-    checks += _shear_checks(member, forces, values)
-    lateral, left_out = _lateral_checks(member, forces, values, unbraced_length or member.length)
-    checks += lateral
-    left_out += _shear_left_out(forces)
+    checks, left_out = _ultimate_checks(
+        member, forces, duration, moisture, net_area, unbraced_length, secondary
+    )
+    if forces.N < 0:
+        left_out.append(
+            "moments from eccentricity and initial curvature (6.5.5, INT-17), "
+            "unless included in the given moments"
+        )
+    left_out += [_BEARING, "deflections and vibration"]
     return Report(tuple(checks), (*left_out, *_ALWAYS_OUT))
 
 
@@ -110,6 +118,7 @@ def check_beam(
     include_self_weight: bool = True,
     grouped_permanent: bool = False,
     unbraced_length: float | None = None,
+    unbraced_length_uplift: float | None = None,
     bearing_length: float | None = None,
     camber: float = 0,
     limits: deflection.DeflectionLimits = deflection.SPAN_LIMITS,
@@ -120,6 +129,12 @@ def check_beam(
 
     ``loads`` holds the characteristic value of each action, N/mm, positive
     downwards. The length of the member is the design span (6.3.4).
+
+    ``unbraced_length`` is the distance between lateral supports of the top
+    edge, which downward loads compress. Uplift compresses the bottom edge, and
+    ``unbraced_length_uplift`` is the distance between its lateral supports.
+    Both are the whole span by default.
+
     ``bearing_length`` is the length of the supports along the grain, and adds
     the check of compression perpendicular to the grain. ``brittle_finishes``
     adds the limit for beams connected to brittle materials.
@@ -129,12 +144,26 @@ def check_beam(
     _timber_of(beam)
     loads = dict(loads)
     for action, value in loads.items():
+        if not isinstance(action, PermanentAction | VariableAction):
+            raise TypeError(f"loads must be permanent or variable actions, got {action!r}")
         if not isfinite(value):
             raise ValueError(f"the load of {action.name} must be a finite number, got {value}")
     if include_self_weight:
+        if any(action.name == SELF_WEIGHT.name for action in loads):
+            raise ValueError(
+                f"{SELF_WEIGHT.name!r} is added automatically; rename the action or use "
+                "include_self_weight=False"
+            )
         loads[SELF_WEIGHT] = beam_theory.self_weight(beam)
     if bearing_length is not None:
         require_positive(bearing_length=bearing_length)
+        if bearing_length > beam.length / 2:
+            raise ValueError(f"bearing_length ({bearing_length}) is greater than half the span")
+    if unbraced_length is None:
+        unbraced_length = beam.length
+    if unbraced_length_uplift is None:
+        unbraced_length_uplift = beam.length
+    require_positive(unbraced_length=unbraced_length, unbraced_length_uplift=unbraced_length_uplift)
     if not any(loads.values()):
         raise ValueError("at least one load different from zero is required")
 
@@ -152,28 +181,57 @@ def check_beam(
             Mx=beam_theory.max_moment(load, beam.length),
             Vy=beam_theory.max_shear(load, beam.length),
         )
-        report = check_forces(
+        checks, omissions = _ultimate_checks(
             beam,
             forces,
             combination.duration,
             moisture,
-            unbraced_length=unbraced_length,
-            secondary=secondary,
+            beam.section.area,
+            unbraced_length if load > 0 else unbraced_length_uplift,
+            secondary,
         )
-        checks = list(report.checks)
+        if load < 0:
+            omissions.append("anchorage of the supports against uplift")
         if bearing_length is not None and load > 0:
             checks.append(_bearing_check(beam, forces.Vy, bearing_length, combination, moisture))
         _keep_worst(worst, checks, combination)
-        left_out.update(dict.fromkeys(report.not_checked))
+        left_out.update(dict.fromkeys(omissions))
+    if not worst:
+        raise ValueError("the loads cancel out in every ultimate combination")
 
     _keep_deflections(
         worst, beam, by_name, permanent, variable, moisture, limits, camber, brittle_finishes
     )
-    if bearing_length is None:
-        left_out["bearing on the supports"] = None
-    left_out["rotation of the beam prevented at the supports"] = None
+    if "bearing" not in worst:
+        left_out[_BEARING] = None
+    if variable and not brittle_finishes:
+        left_out["deflection limit for beams connected to brittle finishes (8.2)"] = None
     left_out["vibration of floors"] = None
-    return Report(tuple(worst.values()), tuple(left_out))
+    return Report(tuple(worst.values()), (*left_out, *_ALWAYS_OUT))
+
+
+def _ultimate_checks(
+    member: Member,
+    forces: Forces,
+    duration: LoadDuration,
+    moisture: MoistureClass | int,
+    net_area: float,
+    unbraced_length: float,
+    secondary: bool,
+) -> tuple[list[Check], list[str]]:
+    """Checks of one combination, and what the standard or the program leaves out."""
+    values = design_values(_timber_of(member), duration, moisture)
+    lateral, left_out = _lateral_checks(member, forces, values, net_area, unbraced_length)
+    checks = [
+        *_dimension_checks(member, forces, secondary),
+        *_normal_stress_checks(member, forces, values, net_area),
+        *_shear_checks(member, forces, values),
+        *lateral,
+    ]
+    together = sum(bool(force) for force in (forces.Vx, forces.Vy, forces.T))
+    if together > 1:
+        left_out.append("shear in two directions or torsion acting together")
+    return checks, left_out
 
 
 def _timber_of(member: Member) -> Timber:
@@ -208,9 +266,10 @@ def _dimension_checks(member: Member, forces: Forces, secondary: bool) -> list[C
     if forces.N == 0:
         return checks
     longest = max(
-        detailing.length_ratio(member.effective_length_x, section.height),
-        detailing.length_ratio(member.effective_length_y, section.width),
+        detailing.length_ratio(member.buckling_length_x, section.height),
+        detailing.length_ratio(member.buckling_length_y, section.width),
     )
+    # 9.3 limits rectangular members in compression, and every member in tension.
     if forces.N > 0:
         limit = detailing.MAX_LENGTH_TENSION
         checks.append(_comparison("maximum length", "9.3", longest, limit, ""))
@@ -224,7 +283,7 @@ def _dimension_checks(member: Member, forces: Forces, secondary: bool) -> list[C
 
 
 def _normal_stress_checks(
-    member: Member, forces: Forces, values: DesignValues, net_area: float | None
+    member: Member, forces: Forces, values: DesignValues, net_area: float
 ) -> list[Check]:
     section = member.section
     sigma_x = abs(forces.Mx) / section.modulus_x
@@ -234,7 +293,7 @@ def _normal_stress_checks(
     checks: list[Check] = []
 
     if forces.N > 0:
-        sigma = forces.N / (net_area or section.area)
+        sigma = forces.N / net_area
         if not bent:
             return [_comparison("tension", "6.3.2", sigma, values.ft0_d, "MPa")]
         ratios = normal_stress.bending_and_tension(
@@ -243,7 +302,7 @@ def _normal_stress_checks(
         return [Check(name="bending and tension", clause=_clause("6.3.6"), ratio=max(ratios))]
 
     if forces.N < 0:
-        sigma = -forces.N / section.area
+        sigma = -forces.N / net_area
         if bent:
             ratios = normal_stress.bending_and_compression(
                 sigma, sigma_x, sigma_y, values.fc0_d, values.fm_d, k_m
@@ -269,14 +328,20 @@ def _normal_stress_checks(
 
 
 def _lateral_checks(
-    member: Member, forces: Forces, values: DesignValues, unbraced_length: float
+    member: Member,
+    forces: Forces,
+    values: DesignValues,
+    net_area: float,
+    unbraced_length: float,
 ) -> tuple[list[Check], list[str]]:
     """Lateral stability, also when bending acts with other effects.
 
-    6.5.6 addresses bending alone in one plane. Applying it to the bending part
-    of combined effects adds a safeguard that 6.5.5 does not have.
+    6.5.6 addresses bending alone in one plane. Applying it to combined effects
+    adds a safeguard that 6.5.5 does not have. The stress includes the axial
+    compression, because the clause limits the largest compressive stress.
     """
     section = member.section
+    sigma_c = max(-forces.N, 0) / net_area
     checks: list[Check] = []
     left_out: list[str] = []
     for moment, modulus, depth, breadth in (
@@ -292,11 +357,12 @@ def _lateral_checks(
             left_out.append("lateral stability in bending about the weak axis (6.5.6)")
             continue
         ratio = stability.lateral_stability(
-            abs(moment) / modulus, unbraced_length, breadth, depth, values
+            abs(moment) / modulus + sigma_c, unbraced_length, breadth, depth, values
         )
         checks.append(Check(name="lateral stability", clause=_clause("6.5.6"), ratio=ratio))
     if checks:
         checks = [max(checks, key=lambda check: check.ratio)]
+        left_out.append(_SUPPORT_ROTATION)
     return checks, list(dict.fromkeys(left_out))
 
 
@@ -310,11 +376,6 @@ def _shear_checks(member: Member, forces: Forces, values: DesignValues) -> list[
         tau = shear.torsion_stress(abs(forces.T), member.section)
         checks.append(_comparison("torsion", "6.4.5", tau, values.fv_d, "MPa"))
     return checks
-
-
-def _shear_left_out(forces: Forces) -> list[str]:
-    together = sum(bool(force) for force in (forces.Vx, forces.Vy, forces.T))
-    return ["shear in two directions or torsion acting together"] if together > 1 else []
 
 
 def _bearing_check(

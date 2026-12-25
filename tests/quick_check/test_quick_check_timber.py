@@ -5,7 +5,13 @@ import pytest
 
 from strasio.codes.nbr7190 import clear_wood_class, structural_class
 from strasio.codes.nbr7190.deflection import DeflectionLimits
-from strasio.codes.nbr8681 import PermanentAction, PermanentType, VariableAction, VariableType
+from strasio.codes.nbr8681 import (
+    ExceptionalAction,
+    PermanentAction,
+    PermanentType,
+    VariableAction,
+    VariableType,
+)
 from strasio.core import CircularSection, LoadDuration, Material, Member, RectangularSection
 from strasio.quick_check import Forces, check_beam, check_forces
 
@@ -250,3 +256,200 @@ def test_invalid_input_is_rejected(beam):
         check_forces(beam, Forces(Mx=1), "long", 1, unbraced_length=0)
     with pytest.raises(ValueError, match="bearing_length"):
         check_beam(beam, {DEAD: 1.0}, 1, bearing_length=0)
+
+
+# Cases below come from errors that an independent review managed to hide from the first tests.
+
+
+def _stresses(section, forces):
+    return (
+        abs(forces.N) / section.area,
+        abs(forces.Mx) / section.modulus_x,
+        abs(forces.My) / section.modulus_y,
+    )
+
+
+@pytest.mark.parametrize("moments", [(4e6, 0.3e6), (0.5e6, 2e6), (-4e6, 0.3e6)])
+@pytest.mark.parametrize("axial", [0, 30e3, -30e3])
+def test_both_equations_count_whichever_moment_dominates(moments, axial):
+    section, timber = RectangularSection(100, 200), structural_class("C24")
+    member = Member(section=section, material=timber, length=2500)
+    forces = Forces(N=axial, Mx=moments[0], My=moments[1])
+    report = check_forces(member, forces, "long", 1)
+    n, x, y = _stresses(section, forces)
+    fm, ft, fc = 12.0, 7.0, 10.5
+    bend = max(x + 0.7 * y, 0.7 * x + y) / fm
+    if axial == 0:
+        assert report["bending"].ratio == pytest.approx(bend)
+    elif axial > 0:
+        assert report["bending and tension"].ratio == pytest.approx(n / ft + bend)
+    else:
+        assert report["bending and compression"].ratio == pytest.approx((n / fc) ** 2 + bend)
+
+
+def test_buckling_counts_both_axes():
+    timber = structural_class("C24")
+    section = RectangularSection(100, 200)
+    about_y = Member(section=section, material=timber, length=3000)
+    about_x = Member(section=section, material=timber, length=6000, effective_length_y=500)
+    forces = Forces(N=-20e3)
+    slender_y = check_forces(about_y, forces, "long", 1)
+    slender_x = check_forces(about_x, forces, "long", 1)
+    assert slender_y["slenderness"].demand == pytest.approx(3000 * 12**0.5 / 100)
+    assert slender_x["slenderness"].demand == pytest.approx(6000 * 12**0.5 / 200)
+    # 6000 / 200 = 3000 / 100, so both have the same slenderness and the same ratio.
+    assert slender_x["buckling"].ratio == pytest.approx(slender_y["buckling"].ratio)
+    assert slender_x["maximum length"].demand == pytest.approx(30)
+    assert slender_y["maximum length"].demand == pytest.approx(30)
+
+
+def test_round_member_adds_both_moments_in_full():
+    section = CircularSection(200)
+    log = Member(section=section, material=structural_class("D30"), length=2000)
+    report = check_forces(log, Forces(Mx=2e6, My=2e6), "long", 1)
+    assert report["bending"].ratio == pytest.approx(2 * 2e6 / section.modulus_x / 15)
+
+
+def test_length_limits_of_round_members():
+    log = Member(section=CircularSection(100), material=structural_class("D30"), length=5100)
+    assert not check_forces(log, Forces(N=1e3), "long", 1)["maximum length"].passes
+    names = {check.name for check in check_forces(log, Forces(N=-1e3), "long", 1).checks}
+    assert "maximum length" not in names
+    assert "slenderness" in names
+
+
+@pytest.mark.parametrize("forces", [Forces(Vx=-9e3), Forces(Vy=-9e3), Forces(Vx=9e3, Vy=1e3)])
+def test_shear_in_either_direction(beam, forces):
+    tau = 1.5 * 9e3 / 16_000
+    assert check_forces(beam, forces, "long", 1)["shear"].ratio == pytest.approx(tau / (2.8 / 1.8))
+
+
+def test_thickness_is_the_smaller_side():
+    plank = Member(
+        section=RectangularSection(300, 40), material=structural_class("C24"), length=1000
+    )
+    report = check_forces(plank, Forces(Mx=1e4), "long", 1)
+    assert report["minimum thickness"].capacity == 40
+    assert not report.passes
+
+
+def test_lateral_stability_uses_the_plane_of_each_moment():
+    timber = structural_class("C24")
+    upright = Member(section=RectangularSection(50, 400), material=timber, length=6000)
+    lying = Member(section=RectangularSection(400, 50), material=timber, length=6000)
+    expected = check_forces(upright, Forces(Mx=12e6), "long", 1)["lateral stability"].ratio
+    assert expected > 1
+    turned = check_forces(lying, Forces(My=12e6), "long", 1)
+    assert turned["lateral stability"].ratio == pytest.approx(expected)
+    square = Member(section=RectangularSection(200, 200), material=timber, length=6000)
+    both = check_forces(square, Forces(Mx=1e6, My=9e6), "long", 1)
+    alone = check_forces(square, Forces(My=9e6), "long", 1)
+    assert both["lateral stability"].ratio == pytest.approx(alone["lateral stability"].ratio)
+
+
+def test_axial_compression_adds_to_the_stress_in_lateral_stability():
+    member = Member(
+        section=RectangularSection(50, 400), material=structural_class("C24"), length=6000
+    )
+    alone = check_forces(member, Forces(Mx=8e6), "long", 1)["lateral stability"].ratio
+    loaded = check_forces(member, Forces(N=-30e3, Mx=8e6), "long", 1)["lateral stability"].ratio
+    pulled = check_forces(member, Forces(N=30e3, Mx=8e6), "long", 1)["lateral stability"].ratio
+    assert loaded / alone == pytest.approx((6 + 1.5) / 6)
+    assert pulled == pytest.approx(alone)
+
+
+def test_net_area_counts_in_compression():
+    strut = Member(
+        section=RectangularSection(100, 200), material=structural_class("C24"), length=300
+    )
+    report = check_forces(strut, Forces(N=-160e3), "long", 2, net_area=12_000)
+    assert report["compression"].ratio == pytest.approx(160 / 12 / (0.63 * 21 / 1.4))
+    slender = replace(strut, length=3000)
+    gross = check_forces(slender, Forces(N=-20e3), "long", 2)["buckling"].ratio
+    net = check_forces(slender, Forces(N=-20e3), "long", 2, net_area=10_000)["buckling"].ratio
+    assert net == pytest.approx(2 * gross)
+
+
+def test_uplift_compresses_the_unbraced_bottom_edge():
+    beam = Member(
+        section=RectangularSection(60, 350), material=structural_class("C24"), length=6000
+    )
+    loads = {DEAD: 0.3, WIND: -1.5}
+    report = check_beam(beam, loads, 1, unbraced_length=600)
+    assert not report["lateral stability"].passes
+    assert "wind" in report["lateral stability"].combination
+    assert any("uplift" in item for item in report.not_checked)
+    braced = check_beam(beam, loads, 1, unbraced_length=600, unbraced_length_uplift=600)
+    assert braced["lateral stability"].passes
+    gravity = check_beam(beam, {DEAD: 1.5}, 1, unbraced_length_uplift=600)
+    assert gravity["lateral stability"] == check_beam(beam, {DEAD: 1.5}, 1)["lateral stability"]
+    assert not any("uplift" in item for item in gravity.not_checked)
+
+
+def test_a_load_is_never_dropped(beam):
+    own = PermanentAction("self-weight", PermanentType.TIMBER_PRECAST_OR_INDUSTRIALISED)
+    with pytest.raises(ValueError, match="self-weight"):
+        check_beam(beam, {own: 5.0}, 1)
+    assert not check_beam(beam, {own: 5.0}, 1, include_self_weight=False).passes
+    with pytest.raises(TypeError, match="permanent or variable"):
+        check_beam(beam, {DEAD: 0.5, ExceptionalAction("impact"): 50.0}, 1)
+
+
+def test_loads_that_cancel_out_are_rejected(beam):
+    other = PermanentAction("other", PermanentType.GENERAL_CONSTRUCTION)
+    with pytest.raises(ValueError, match="cancel"):
+        check_beam(
+            beam, {DEAD: 1.0, other: -1.0}, 1, include_self_weight=False, grouped_permanent=True
+        )
+
+
+def test_options_reach_the_checks(beam):
+    thin = Member(section=RectangularSection(40, 200), material=beam.material, length=3000)
+    assert not check_beam(thin, {DEAD: 0.2}, 1)["minimum thickness"].passes
+    assert check_beam(thin, {DEAD: 0.2}, 1, secondary=True)["minimum thickness"].passes
+    one = check_beam(thin, {DEAD: 0.2}, 1, unbraced_length=1000)["lateral stability"].ratio
+    half = check_beam(thin, {DEAD: 0.2}, 1, unbraced_length=500)["lateral stability"].ratio
+    assert half == pytest.approx(one / 2)
+
+
+def test_camber_limit_uses_only_the_permanent_deflection(beam):
+    options = {"include_self_weight": False}
+    permanent = check_beam(beam, {DEAD: 1.0}, 1, **options)["instantaneous deflection"].demand
+    loads = {DEAD: 1.0, LIVE: 2.0}
+    check_beam(beam, loads, 1, camber=0.66 * permanent, **options)
+    with pytest.raises(ValueError, match="camber"):
+        check_beam(beam, loads, 1, camber=0.68 * permanent, **options)
+
+
+def test_camber_works_against_uplift(beam):
+    loads = {DEAD: 1.0, WIND: -9.0}
+    report = check_beam(beam, {DEAD: 1.0}, 1, camber=2)
+    assert report["net final deflection"].demand < report["final deflection"].demand
+    lifted = check_beam(beam, {**loads, LIVE: 0.0}, 1)
+    assert lifted["instantaneous deflection"].demand > 0
+
+
+def test_a_beam_reports_everything_it_leaves_out(beam):
+    report = check_beam(beam, {DEAD: 1.0, LIVE: 0.5}, 1)
+    for item in ("bearing", "rotation", "brittle", "vibration", "connections", "holes", "fire"):
+        assert any(item in left_out for left_out in report.not_checked), item
+    assert not any("deflections" in item for item in report.not_checked)
+    full = check_beam(beam, {DEAD: 1.0, LIVE: 0.5}, 1, brittle_finishes=True, bearing_length=80)
+    assert not any("brittle" in item or "bearing" in item for item in full.not_checked)
+    log = Member(section=CircularSection(200), material=beam.material, length=3000)
+    assert any("6.5.7" in item for item in check_beam(log, {DEAD: 1.0}, 1).not_checked)
+
+
+def test_given_forces_report_everything_they_leave_out(beam):
+    column = check_forces(beam, Forces(N=-1e3), "long", 1)
+    for item in ("eccentricity", "bearing", "deflections"):
+        assert any(item in left_out for left_out in column.not_checked), item
+    tie = check_forces(beam, Forces(N=1e3), "long", 1)
+    assert not any("eccentricity" in item for item in tie.not_checked)
+    bent = check_forces(beam, Forces(Mx=1e5), "long", 1)
+    assert any("rotation" in item for item in bent.not_checked)
+
+
+def test_bearing_length_must_fit_in_the_beam(beam):
+    with pytest.raises(ValueError, match="bearing_length"):
+        check_beam(beam, {DEAD: 1.0}, 1, bearing_length=2001)
