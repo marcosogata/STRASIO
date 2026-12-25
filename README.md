@@ -2,7 +2,15 @@
 
 STRASIO (STRuctural Analysis SuIte and Optimization) is a software to help structural engineers in their designs, offering an open-source option to verify and understand the calculations and procedures.
 
-> **Status:** early development. The quick check of single timber members works from Python code. There is no graphical interface or installer yet, and no released version.
+> **Status:** version 0.1. The quick check of single sawn or round timber members works from Python code. The graphical interface and the PDF report come in version 0.2.
+
+## Installation
+
+Requires Python 3.12 or newer and Git.
+
+```
+python -m pip install git+https://github.com/marcosogata/STRASIO
+```
 
 ## Quick check of a beam
 
