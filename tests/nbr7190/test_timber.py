@@ -49,6 +49,7 @@ def test_table_3_values_are_consistent(name):
     assert timber.G == pytest.approx(timber.E / 16, abs=65)
     assert timber.density / timber.density_k == pytest.approx(1.2, abs=0.03)
     assert timber.E_05 < timber.E
+    assert timber.ft90_k == (0.4 if timber.wood_type is WoodType.SOFTWOOD else 0.6)
 
 
 @pytest.mark.parametrize("group", [SOFTWOODS, HARDWOODS])
