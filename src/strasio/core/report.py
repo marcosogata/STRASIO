@@ -1,6 +1,45 @@
 """Outcome of a set of checks on one member."""
 
 from dataclasses import dataclass
+from enum import Enum
+
+
+class Stage(Enum):
+    """Part of the calculation that a step belongs to."""
+
+    MEMBER = "member"
+    """Section, lengths and stiffness."""
+    LOADS = "loads"
+    """Combination of actions and forces."""
+    STRENGTH = "strength"
+    CHECK = "check"
+    """Stresses, deflections and the comparison with the limit."""
+
+
+@dataclass(frozen=True)
+class Quantity:
+    symbol: str
+    """Name used in the formulas, such as "M_xd"."""
+    value: float
+    unit: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Step:
+    """One line of a calculation: a formula and its result, or a given value."""
+
+    name: str
+    result: Quantity
+    stage: Stage
+    formula: str = ""
+    """Arithmetic with the symbols of ``inputs``, in Python notation, such as
+    "q_d * L**2 / 8". Empty for given values. Any consistent system of units
+    gives the same result."""
+    inputs: tuple[Quantity, ...] = ()
+    clause: str = ""
+    """Clause or table of the standard that gives the formula or the value."""
+    subject: str = ""
+    """Name of the action that the step refers to, if any."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -20,6 +59,8 @@ class Check:
     """Unit of demand and capacity."""
     combination: str = ""
     """Combination of actions that gives this result, if there are several."""
+    steps: tuple[Step, ...] = ()
+    """Calculation, from the given values to the ratio, which is the last step."""
 
     @property
     def passes(self) -> bool:
