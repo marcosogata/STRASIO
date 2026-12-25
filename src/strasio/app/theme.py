@@ -33,6 +33,7 @@ WOOD_GRAIN = "#C08F45"
 FAIL = "#B3261E"
 
 _RESOURCES = files("strasio.app") / "resources"
+_CHEVRON = str(_RESOURCES / "chevron.svg").replace("\\", "/")
 
 _STYLE = f"""
 QMainWindow, QDialog {{ background: {WINDOW}; }}
@@ -53,6 +54,7 @@ QToolButton {{ border: 1px solid transparent; padding: 3px; }}
 QToolButton:hover {{ background: {SELECTED}; }}
 QStatusBar {{ background: {WINDOW}; border-top: 1px solid {LINE}; }}
 QStatusBar::item {{ border: 0; }}
+QStatusBar QLabel {{ padding: 2px 8px; }}
 QGroupBox {{ border: 1px solid {LINE}; margin-top: 8px; padding: 9px 9px 7px 9px; }}
 QGroupBox::title {{ subcontrol-origin: margin; left: 9px; padding: 0 4px; }}
 QLineEdit, QComboBox {{
@@ -62,6 +64,8 @@ QLineEdit, QComboBox {{
 QLineEdit:focus, QComboBox:focus {{ border: 1px solid {INK}; }}
 QLineEdit[invalid="true"] {{ border: 1px solid {FAIL}; background: #FBEDEC; }}
 QLineEdit:disabled, QComboBox:disabled {{ background: {WINDOW}; color: {DISABLED}; }}
+QComboBox::drop-down {{ border: 0; width: 17px; }}
+QComboBox::down-arrow {{ image: url("{_CHEVRON}"); width: 10px; height: 10px; }}
 QComboBox QAbstractItemView {{ background: white; selection-background-color: {SELECTED};
     selection-color: {INK}; }}
 QPushButton {{ background: {BUTTON}; border: 1px solid {INK}; min-height: 24px;

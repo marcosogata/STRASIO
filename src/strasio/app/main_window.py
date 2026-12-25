@@ -26,7 +26,8 @@ _LATER = "Em breve"
 
 _ABOUT = f"""<p><b>STRASIO {__version__}</b><br>
 STRuctural Analysis SuIte and Optimization</p>
-<p>Programa livre, sob a licença GPL-3.0, sem garantia. O nome e o logotipo não fazem parte dela.</p>
+<p>Programa livre, sob a licença GPL-3.0, sem garantia.
+O nome e o logotipo não fazem parte dela.</p>
 <p>O STRASIO apoia o trabalho do engenheiro ou arquiteto, que continua responsável pelo projeto.</p>
 <p><a href="https://github.com/marcosogata/STRASIO">github.com/marcosogata/STRASIO</a></p>"""
 
@@ -209,7 +210,9 @@ class ModelView(QWidget):
         self._draw_axes(painter, origin, ((44, 0, "X"), (0, 44, "Z")))
 
     def _draw_space(self, painter: QPainter) -> None:
-        scale, origin = 27, QPointF(110, self.height() - 190)
+        # The grid of 12 m x 18 m fits the view with room for the axes.
+        scale = min((self.width() - 150) / _project(12, 18, 0)[0], 27)
+        origin = QPointF(90, self.height() - 190)
 
         def place(x: float, y: float) -> QPointF:
             across, up = _project(x, y, 0)

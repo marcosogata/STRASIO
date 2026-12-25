@@ -215,7 +215,9 @@ def moment_diagram(
         drawing.dot(point)
         height = painter.fontMetrics().height()
         if 0 < index < count:
-            up = -1 if extreme > 0 else 1
+            # Inside the diagram if it fits there, otherwise beyond the curve.
+            inside = abs(point.y() - axis) > 1.5 * height
+            up = -1 if (extreme > 0) == inside else 1
             drawing.text(point + QPointF(0, up * height * 0.62), write(extreme), bold=True)
         else:
             up = -1 if extreme < 0 else 1

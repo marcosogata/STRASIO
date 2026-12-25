@@ -91,7 +91,7 @@ class LoadDialog(QDialog):
             name=self.name.text().strip(),
             value=self.value.value() / self._factor,
             type=self.type.currentData(),
-            duration=self.duration.currentData(),
+            duration=LoadDuration(self.duration.currentData()),  # Qt returns a plain text
         )
 
     def _fill_types(self) -> None:

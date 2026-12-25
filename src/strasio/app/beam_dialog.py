@@ -43,6 +43,8 @@ from strasio.core.report import Check, Report
 from strasio.text import number
 
 _SIZE = (1040, 610)
+_MOST_CHECKS = 9
+"""Rows of the results: the most that a beam can have, so that they never scroll."""
 
 
 class ForceUnit(Enum):
@@ -158,7 +160,7 @@ class BeamDialog(QDialog):
         right.addWidget(self._result_table())
         right.addLayout(self._details(), 1)
         holder = QWidget()
-        holder.setFixedWidth(336)
+        holder.setFixedWidth(348)
         holder.setLayout(left)
         left.setContentsMargins(0, 0, 0, 0)
         body.addWidget(holder)
@@ -171,6 +173,7 @@ class BeamDialog(QDialog):
         QShortcut(QKeySequence.StandardKey.Close, self, self.close)
         self._refresh_loads()
         self.recalculate()
+        self.supports.checkedButton().setFocus()
 
     # Input
 
@@ -268,32 +271,35 @@ class BeamDialog(QDialog):
     def _limit_box(self) -> QWidget:
         data = self.data
         box = group("Apoios e limites")
-        grid = _grid(box)
-        self.bearing = NumberField(data.bearing, _positive, optional=True)
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(4)
+        self.bearing = NumberField(data.bearing, _positive, optional=True, width=50)
         self.bearing.setPlaceholderText("–")
         self.camber = NumberField(data.camber, lambda value: value >= 0, width=50)
-        self.bracing = NumberField(data.bracing, _positive, optional=True)
+        self.bracing = NumberField(data.bracing, _positive, optional=True, width=50)
         self.bracing.setPlaceholderText("vão")
-        self.limits = _combo(["Rígida", "Folgada"], 92)
+        self.limits = _combo(["Rígida", "Folgada"], 78)
         self.limits.setCurrentIndex(int(data.loose_limits))
         self.limits.setToolTip("Extremos das faixas de limite de flecha da NBR 7190-1, Tabela 21")
-        _fill(
-            grid,
-            [
-                [
-                    (label("Apoio (cm)", self.bearing), self.bearing),
-                    (label("Contraflecha (mm)", self.camber), self.camber),
-                ],
-                [
-                    (label("Travas a cada (m)", self.bracing), self.bracing),
-                    (label("Flecha", self.limits), self.limits),
-                ],
-            ],
-        )
+        for left, right in (
+            (("Apoio (cm)", self.bearing), ("Contraflecha (mm)", self.camber)),
+            (("Travas a cada (m)", self.bracing), ("Flecha", self.limits)),
+        ):
+            row = QHBoxLayout()
+            row.setSpacing(6)
+            first = label(*left)
+            first.setFixedWidth(100)
+            row.addWidget(first)
+            row.addWidget(left[1])
+            row.addStretch(1)
+            row.addWidget(label(*right))
+            row.addWidget(right[1])
+            column.addLayout(row)
         self.free_end = QCheckBox("Ponta livre travada contra giro (6.5.6)")
         self.free_end.setFont(theme.font())
         self.free_end.setChecked(data.free_end_braced)
-        grid.addWidget(self.free_end, 2, 0, 1, 4)
+        column.addWidget(self.free_end)
         for field in (self.bearing, self.camber, self.bracing):
             field.textChanged.connect(self.recalculate)
         self.limits.currentIndexChanged.connect(self.recalculate)
@@ -335,8 +341,11 @@ class BeamDialog(QDialog):
         header = self.results.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        for column, width in ((0, 158), (1, 46), (3, 118), (4, 166)):
+        for column, width in ((0, 146), (1, 46), (3, 112), (4, 152)):
             self.results.setColumnWidth(column, width)
+        rows = self.results.verticalHeader()
+        rows.setDefaultSectionSize(20)
+        self.results.setFixedHeight(22 + _MOST_CHECKS * 20 + 2)
         self.results.setItemDelegateForColumn(4, UtilisationDelegate(self.results))
         self.results.itemSelectionChanged.connect(self._show_calculation)
         return self.results
@@ -349,8 +358,8 @@ class BeamDialog(QDialog):
         self.calculation = _browser("Conta da verificação escolhida")
         self.omissions = _browser("Você ainda precisa verificar")
         for box, browser, stretch in (
-            (self.calculation_box, self.calculation, 5),
-            (self.omission_box, self.omissions, 4),
+            (self.calculation_box, self.calculation, 1),
+            (self.omission_box, self.omissions, 1),
         ):
             layout = QVBoxLayout(box)
             layout.setContentsMargins(0, 0, 0, 0)
@@ -515,7 +524,7 @@ class BeamDialog(QDialog):
         contents = (
             text.check_name(check.name),
             check.clause.rpartition(", ")[2],
-            text.combination(check) or "–",
+            text.combination(check, short=True) or "–",
             text.demand_and_limit(check),
             "",
         )
@@ -524,7 +533,7 @@ class BeamDialog(QDialog):
             if not check.passes:
                 item.setForeground(QColor(theme.FAIL))
             if column == 2:
-                item.setToolTip(content)
+                item.setToolTip(text.combination(check))
             self.results.setItem(row, column, item)
         item = self.results.item(row, 4)
         item.setData(RATIO_ROLE, check.ratio)

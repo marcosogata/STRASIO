@@ -159,8 +159,7 @@ class UtilisationDelegate(QStyledItemDelegate):
         painter.drawLine(cell.left(), top + 13.5, cell.left() + width, top + 13.5)
         painter.setPen(QPen(colour, 2))
         painter.drawLine(cell.left() + 100 * scale, top, cell.left() + 100 * scale, top + 14)
-        selected = index.row() == index.model().property("chosen")
-        painter.setFont(theme.font(bold=fails or bool(selected)))
+        painter.setFont(theme.font(bold=fails))
         box = QRectF(cell.right() - text_width, cell.top(), text_width, cell.height())
         align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         painter.drawText(box, align, index.data(Qt.ItemDataRole.AccessibleTextRole))

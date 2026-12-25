@@ -11,6 +11,8 @@ from strasio.codes.nbr7190 import (
 )
 from strasio.codes.nbr7190.deflection import (
     CANTILEVER_LIMITS,
+    LOOSE_CANTILEVER_LIMITS,
+    LOOSE_SPAN_LIMITS,
     SPAN_LIMITS,
     DeflectionLimits,
     max_camber,
@@ -28,10 +30,6 @@ TIMBERS: dict[str, Timber] = {
     **{f"{name}, Tabela 2": clear_wood_class(name) for name in CLEAR_WOOD_CLASSES},
 }
 """Timber classes by the name on the screen. Table 3 unless the name says otherwise."""
-
-# Loosest values of NBR 7190-1:2022, Table 21, for beams and cantilevers.
-_LOOSE_SPAN = DeflectionLimits(instantaneous=300, final=150, net_final=250)
-_LOOSE_CANTILEVER = DeflectionLimits(instantaneous=150, final=75, net_final=125)
 
 
 class InputError(ValueError):
@@ -96,8 +94,8 @@ class BeamInput:
     @property
     def limits(self) -> DeflectionLimits:
         if self.supports is Supports.CANTILEVER:
-            return _LOOSE_CANTILEVER if self.loose_limits else CANTILEVER_LIMITS
-        return _LOOSE_SPAN if self.loose_limits else SPAN_LIMITS
+            return LOOSE_CANTILEVER_LIMITS if self.loose_limits else CANTILEVER_LIMITS
+        return LOOSE_SPAN_LIMITS if self.loose_limits else SPAN_LIMITS
 
     @property
     def accepts_bearing(self) -> bool:
