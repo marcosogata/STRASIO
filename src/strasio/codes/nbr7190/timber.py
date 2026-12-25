@@ -34,8 +34,8 @@ class Timber(Material):
     """Tension parallel to the grain."""
     fc0_k: float
     """Compression parallel to the grain."""
-    fv_k: float
-    """Shear parallel to the grain."""
+    fv_k: float | None
+    """Shear parallel to the grain. None if unknown (INT-02)."""
     E_05: float
     """Fifth percentile of the modulus of elasticity."""
     E_90: float
@@ -49,8 +49,10 @@ class Timber(Material):
 
     def __post_init__(self) -> None:
         super().__post_init__()
-        names = ["fm_k", "ft0_k", "fc0_k", "fv_k", "E_05", "E_90", "density_k"]
-        names += [name for name in ("ft90_k", "fc90_k") if getattr(self, name) is not None]
+        object.__setattr__(self, "wood_type", WoodType(self.wood_type))
+        names = ["fm_k", "ft0_k", "fc0_k", "E_05", "E_90", "density_k"]
+        optional = ("fv_k", "ft90_k", "fc90_k")
+        names += [name for name in optional if getattr(self, name) is not None]
         require_positive(**{name: getattr(self, name) for name in names})
 
 

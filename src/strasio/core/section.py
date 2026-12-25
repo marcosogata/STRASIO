@@ -7,7 +7,7 @@ the height h, measured along y.
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from math import pi, sqrt
+from math import cosh, pi, sqrt, tanh
 
 from strasio.core._validation import require_positive
 
@@ -39,6 +39,16 @@ class Section(ABC):
     @abstractmethod
     def inertia_y(self) -> float:
         """Second moment of area about y, mm4."""
+
+    @property
+    @abstractmethod
+    def shear_stress_factor(self) -> float:
+        """Maximum over mean shear stress, V S / (b I) divided by V / A."""
+
+    @property
+    @abstractmethod
+    def torsion_modulus(self) -> float:
+        """Torque divided by the maximum elastic shear stress it causes, mm3."""
 
     @property
     def modulus_x(self) -> float:
@@ -91,6 +101,22 @@ class RectangularSection(Section):
     def inertia_y(self) -> float:
         return self.h * self.b**3 / 12
 
+    @property
+    def shear_stress_factor(self) -> float:
+        return 1.5
+
+    @property
+    def torsion_modulus(self) -> float:
+        """Saint-Venant solution. The largest stress is at the middle of the long side."""
+        short, long = sorted((self.b, self.h))
+        n = long / short
+        odd = range(1, 40, 2)
+        constant = (1 - 192 / (pi**5 * n) * sum(tanh(k * pi * n / 2) / k**5 for k in odd)) / 3
+        # cosh overflows for very long sections, where the term is zero anyway.
+        terms = (1 / (k**2 * cosh(k * pi * n / 2)) for k in odd if k * n < 400)
+        peak = 1 - 8 / pi**2 * sum(terms)
+        return constant / peak * short**2 * long
+
 
 @dataclass(frozen=True)
 class CircularSection(Section):
@@ -120,3 +146,11 @@ class CircularSection(Section):
     @property
     def inertia_y(self) -> float:
         return self.inertia_x
+
+    @property
+    def shear_stress_factor(self) -> float:
+        return 4 / 3
+
+    @property
+    def torsion_modulus(self) -> float:
+        return pi * self.d**3 / 16
