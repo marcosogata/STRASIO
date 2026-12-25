@@ -11,7 +11,9 @@ from strasio.core.section import Section
 class Member:
     """Straight prismatic member, lengths in mm.
 
-    Effective lengths default to the member length, i.e. pinned at both ends.
+    Effective lengths left as None follow the member length, i.e. pinned at
+    both ends. Read the resolved values from ``buckling_length_x`` and
+    ``buckling_length_y``.
     """
 
     section: Section
@@ -25,16 +27,25 @@ class Member:
     def __post_init__(self) -> None:
         require_positive(length=self.length)
         for name in ("effective_length_x", "effective_length_y"):
-            if getattr(self, name) is None:
-                object.__setattr__(self, name, self.length)
-            require_positive(**{name: getattr(self, name)})
+            if getattr(self, name) is not None:
+                require_positive(**{name: getattr(self, name)})
+
+    @property
+    def buckling_length_x(self) -> float:
+        """Effective length for buckling about x, mm."""
+        return self.length if self.effective_length_x is None else self.effective_length_x
+
+    @property
+    def buckling_length_y(self) -> float:
+        """Effective length for buckling about y, mm."""
+        return self.length if self.effective_length_y is None else self.effective_length_y
 
     @property
     def slenderness_x(self) -> float:
         """Slenderness for buckling about x."""
-        return self.effective_length_x / self.section.radius_x
+        return self.buckling_length_x / self.section.radius_x
 
     @property
     def slenderness_y(self) -> float:
         """Slenderness for buckling about y."""
-        return self.effective_length_y / self.section.radius_y
+        return self.buckling_length_y / self.section.radius_y

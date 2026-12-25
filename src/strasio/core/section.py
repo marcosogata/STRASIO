@@ -47,6 +47,11 @@ class Section(ABC):
 
     @property
     @abstractmethod
+    def shear_deformation_factor(self) -> float:
+        """Factor that divides the area in shear deflections, by energy."""
+
+    @property
+    @abstractmethod
     def torsion_modulus(self) -> float:
         """Torque divided by the maximum elastic shear stress it causes, mm3."""
 
@@ -106,6 +111,10 @@ class RectangularSection(Section):
         return 1.5
 
     @property
+    def shear_deformation_factor(self) -> float:
+        return 6 / 5
+
+    @property
     def torsion_modulus(self) -> float:
         """Saint-Venant solution. The largest stress is at the middle of the long side."""
         short, long = sorted((self.b, self.h))
@@ -150,6 +159,10 @@ class CircularSection(Section):
     @property
     def shear_stress_factor(self) -> float:
         return 4 / 3
+
+    @property
+    def shear_deformation_factor(self) -> float:
+        return 10 / 9
 
     @property
     def torsion_modulus(self) -> float:
