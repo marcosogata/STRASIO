@@ -29,7 +29,7 @@ _CHECKS = {
     "lateral stability": "Estabilidade lateral",
     "maximum length": "Comprimento máximo",
     "minimum area": "Área mínima",
-    "minimum thickness": "Largura mínima",
+    "minimum thickness": "Espessura mínima",
     "net final deflection": "Flecha final líquida",
     "shear": "Cisalhamento",
     "slenderness": "Esbeltez",
@@ -42,17 +42,17 @@ _OMISSIONS = {
     "anchorage of the supports against uplift": "Ancoragem dos apoios contra o arrancamento",
     "bearing on the supports": "Compressão nos apoios",
     "connection at the fixed end, which must resist the moment without rotating": (
-        "Ligação do engaste, que precisa resistir ao momento sem girar"
+        "Ligação do engaste: resistir ao momento sem girar"
     ),
     "connections": "Ligações",
     "deflection limit for beams connected to brittle finishes (8.2)": (
-        "Limite de flecha para vigas ligadas a materiais frágeis (8.2)"
+        "Limite de flecha junto a materiais frágeis (8.2)"
     ),
     "deflections and vibration": "Flechas e vibração",
     "fire": "Incêndio",
     "grain inclined more than 6 degrees": "Fibras inclinadas mais de 6°",
     "holes, except the net area given for axial forces": (
-        "Furos, exceto a área líquida informada para a força normal"
+        "Furos, salvo a área líquida dada para a normal"
     ),
     "larger reaction at the simple support if the fixed end rotates": (
         "Reação maior no apoio simples, se o engaste girar"
@@ -61,10 +61,10 @@ _OMISSIONS = {
         "Estabilidade lateral de seção não retangular (6.5.7)"
     ),
     "lateral stability, because the free end may rotate about the beam axis (6.5.6)": (
-        "Estabilidade lateral: a ponta livre pode girar em torno do eixo da viga (6.5.6)"
+        "Estabilidade lateral: ponta livre sem trava ao giro (6.5.6)"
     ),
     "lateral supports of both edges, needed because the moment changes sign": (
-        "Travamento lateral das duas bordas, necessário porque o momento muda de sinal"
+        "Trava lateral nas duas bordas: o momento muda de sinal"
     ),
     "moments from known eccentricity, design curvature and imposed deformations (6.5.5), "
     "unless included in the given moments": (
@@ -114,7 +114,7 @@ _STEPS = {
     "characteristic tensile strength": "Resistência característica à tração",
     "characteristic torque": "Momento de torção característico",
     "compressive stress": "Tensão de compressão",
-    "creep factor": "Fator de fluência",
+    "creep factor": "Coeficiente de fluência",
     "deflection from bending": "Parcela da flexão",
     "deflection from shear": "Parcela do cortante",
     "deflection from variable actions": "Flecha das cargas variáveis",
@@ -147,19 +147,19 @@ _STEPS = {
     "largest slenderness": "Esbeltez limite",
     "lateral stability factor": "Fator de estabilidade lateral",
     "length over side": "Comprimento sobre lado",
-    "load duration factor": "Fator de duração da carga",
+    "load duration factor": "Coeficiente da duração da carga",
     "load of the quasi-permanent combination": "Carga da combinação quase permanente",
     "load of the rare combination": "Carga da combinação rara",
     "load of the variable actions": "Carga das ações variáveis",
     "mean density": "Densidade média",
     "minimum area": "Área mínima",
-    "minimum thickness": "Largura mínima",
-    "modification factor": "Fator de modificação",
+    "minimum thickness": "Espessura mínima",
+    "modification factor": "Coeficiente de modificação",
     "modulus of elasticity": "Módulo de elasticidade",
-    "moisture factor": "Fator de umidade",
+    "moisture factor": "Coeficiente da umidade",
     "net area": "Área líquida",
     "net final deflection": "Flecha final líquida",
-    "partial factor": "Coeficiente de ponderação",
+    "partial factor": "Coeficiente de minoração",
     "position of the largest deflection, from the fixed end, over the span": (
         "Posição da maior flecha, a partir do engaste, sobre o vão"
     ),

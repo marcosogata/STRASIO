@@ -40,6 +40,56 @@ def test_every_name_has_a_translation(reports):
     assert omissions == set(portuguese._OMISSIONS)
 
 
+# Words of the original and what the translation must have.
+WORDS = {
+    r"\bbending": "flex|flet",
+    r"\bbending and tension": "flexotração",
+    r"\bbending and compression": "flexocompressão",
+    r"\btensi(on|le)": "tração",
+    r"\bcompressi(on|ve)": "compressão",
+    r"\bshear (stress|strength)": "cisalhamento",
+    r"\bshear force": "cortante",
+    r"\btor(sion|que)": "torção",
+    r"\bdeflection": "flecha|parcela",
+    r"\binstantaneous": "instantânea",
+    r"\bfinal": "final",
+    r"\bnet\b": "líquida",
+    r"\bcharacteristic": "característic",
+    r"\bdesign (load|axial|moment|shear|torque|strength|bending|tensile|compr)": "de cálculo",
+    r"\bminimum": "mínim",
+    r"\b(maximum|largest|limit)": "máxim|maior|limite|lim",
+    r"\barea\b": "área|inércia",
+    r"\bthickness": "espessura|dimensão",
+    r"\bmodulus of elasticity": "módulo de elasticidade",
+    r"\bfirst": "primeir",
+    r"\bsecond equation": "segund",
+    r"\bwidth": "largura",
+    r"\bheight": "altura",
+    r"\bload\b": "carga",
+    r"\breaction": "reação",
+    r"\brare": "rara",
+    r"\bquasi-permanent": "quase permanente",
+    r"\bvariable": "variáveis",
+    r"\blateral stability": "estabilidade lateral",
+    r"\bconnection": "ligaç|ligad",
+    r"\bfixed end": "engaste",
+    r"\bsimple support": "apoio simples",
+    r"\bfire": "incêndio",
+    r"\bnotch": "entalhe",
+    r"\bholes": "furos",
+    r"\bvibration": "vibração",
+}
+
+
+def test_translations_keep_the_meaning():
+    """Catches translations that change places."""
+    tables = portuguese._CHECKS | portuguese._STEPS | portuguese._OMISSIONS
+    for english, translated in tables.items():
+        for word, expected in WORDS.items():
+            if re.search(word, english):
+                assert re.search(expected, translated.lower()), (english, translated)
+
+
 @pytest.mark.parametrize(
     "options",
     [Supports, LoadDuration, PermanentType, VariableType, EndConditions, MoistureClass],

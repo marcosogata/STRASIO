@@ -1,5 +1,7 @@
 """Sentences and columns that summarise a report."""
 
+import re
+
 import pytest
 from random_cases import DEAD, WIND, actions_report, beam_report, forces_report
 
@@ -53,6 +55,7 @@ def test_a_failure_never_reads_as_one_hundred_percent():
     assert text.percentage(1.0001) == ">100%"
     assert text.percentage(1.0051) == "101%"
     assert text.percentage(0.654) == "65%"
+    assert text.percentage(12) == ">999%"
     assert text.verdict(_report(1.0001)) == "Não passa"
     assert text.governing(_report(0.3, 1.0001)) == "Governa o cisalhamento, com >100% do limite."
 
@@ -65,9 +68,18 @@ def test_every_report_can_be_summarised():
         assert text.governing(report).startswith("Governa ")
         for check in report.checks:
             value = text.demand_and_limit(check)
-            assert value == "–" or " / " in value or " ≥ " in value
+            assert value == "–" or re.search(" [/≥<] ", value)
             summary = text.summary_steps(check)
             assert summary[-1][1].endswith(text.percentage(check.ratio))
+
+
+def test_minimum_size_that_fails():
+    board = Member(
+        section=RectangularSection(300, 49.9), material=structural_class("C24"), length=2000
+    )
+    report = check_beam(board, {DEAD: 0.1}, 1, unbraced_length=100)
+    assert text.demand_and_limit(report["minimum thickness"]) == "4,99 < 5 cm"
+    assert text.check_name("minimum thickness") == "Espessura mínima"
 
 
 def test_negative_values_are_shown_without_sign_in_the_comparison():
