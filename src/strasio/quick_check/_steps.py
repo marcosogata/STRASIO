@@ -11,7 +11,12 @@ from dataclasses import dataclass
 from math import pi, sqrt
 
 from strasio.codes.nbr7190 import deflection, detailing, normal_stress, stability
-from strasio.codes.nbr7190.design_values import GAMMA_NORMAL, GAMMA_SHEAR, kmod_factors
+from strasio.codes.nbr7190.design_values import (
+    GAMMA_NORMAL,
+    GAMMA_SHEAR,
+    design_values,
+    kmod_factors,
+)
 from strasio.codes.nbr7190.moisture import MoistureClass
 from strasio.codes.nbr7190.timber import Timber, WoodType
 from strasio.codes.nbr8681 import Combination
@@ -20,6 +25,9 @@ from strasio.core.duration import LoadDuration
 from strasio.core.member import Member
 from strasio.core.report import Quantity, Stage, Step
 from strasio.core.section import RectangularSection
+
+# A name that is not part of a number, such as the "e" of 1e-05.
+_SYMBOL = re.compile(r"(?<![\w.])[A-Za-z_]\w*")
 
 _FUNCTIONS = {"abs": abs, "max": max, "min": min, "pi": pi, "sqrt": sqrt}
 _FORCE_NAMES = {
@@ -117,7 +125,7 @@ class _Sheet:
     ) -> float:
         """A value that comes from a formula with the symbols already written."""
         if symbol not in self.known:
-            names = dict.fromkeys(re.findall(r"[A-Za-z_]\w*", formula))
+            names = dict.fromkeys(_SYMBOL.findall(formula))
             inputs = tuple(self.known[name] for name in names if name not in _FUNCTIONS)
             values = _FUNCTIONS | {quantity.symbol: quantity.value for quantity in inputs}
             # The formulas are written in this module and never contain user input.
@@ -200,7 +208,7 @@ class _Sheet:
     def _combined(self, name: str, symbol: str, unit: str, symbols: Mapping[str, str]) -> None:
         """Sum of the actions of the combination. ``symbols`` holds one symbol by action."""
         terms = [
-            symbols[action] if factor == 1 else f"{factor:.6g} * {symbols[action]}"
+            symbols[action] if factor == 1 else f"{_digits(factor)} * {symbols[action]}"
             for action, factor in self.context.combination.factors
             if action in symbols
         ]
@@ -287,13 +295,14 @@ class _Sheet:
         if characteristic is None:
             self.strength("fc0")
             factor = "0.12" if timber.wood_type is WoodType.SOFTWOOD else "0.10"
-            formula, clause = f"{factor} * fc0_d", "6.4.2"
+            formula, clause = f"{factor} * fc0_d", "6.4.2, INT-02"
         else:
             self.kmod()
             gamma, value = ("gamma_v", GAMMA_SHEAR) if kind == "fv" else ("gamma_n", GAMMA_NORMAL)
             self.give(Stage.STRENGTH, f"characteristic {name}", f"{kind}_k", characteristic, "MPa")
             self.give(Stage.STRENGTH, "partial factor", gamma, value, clause="5.8.5")
-            formula, clause = f"kmod * {kind}_k / {gamma}", "5.8.3"
+            formula = f"kmod * {kind}_k / {gamma}"
+            clause = "5.8.3, INT-02" if kind == "fv" else "5.8.3"
         self.calculate(Stage.STRENGTH, f"design {name}", f"{kind}_d", formula, "MPa", clause=clause)
 
     @property
@@ -424,7 +433,9 @@ def _buckling(sheet: _Sheet) -> None:
     sheet.give(
         Stage.STRENGTH, "fifth percentile of the modulus of elasticity", "E_05", timber.E_05, "MPa"
     )
-    sheet.give(Stage.CHECK, "straightness factor", "beta_c", stability.BETA_C_SOLID, clause="6.5.5")
+    sheet.give(
+        Stage.CHECK, "straightness factor", "beta_c", stability.BETA_C_SOLID, clause="6.5.5, INT-17"
+    )
     for axis in "xy":
         sheet.slenderness(axis)
         relative = sheet.calculate(
@@ -499,7 +510,11 @@ def _lateral_sheet(context: Context, axis: str) -> _Sheet:
         "E_ef / (beta_M * fm_d)",
         clause="6.5.6",
     )
-    if sheet.known["n_1"].value <= sheet.known["n_1max"].value:
+    # Asks the function of the check which condition decides, so that rounding cannot
+    # lead to another one. Without stress, only the first condition gives a ratio.
+    values = design_values(sheet.timber, context.duration, context.moisture)
+    b, h = sheet.known[breadth].value, sheet.known[depth].value
+    if stability.lateral_stability(0, context.unbraced_length, b, h, values) > 0:
         sheet.ratio("n_1 / n_1max", "6.5.6")
         return sheet
     sheet.bending_stress(axis)
@@ -554,13 +569,16 @@ def _bearing(sheet: _Sheet) -> None:
     sheet.give(Stage.MEMBER, "bearing length", "c", beam.bearing_length, "mm")
     sheet.calculate(Stage.CHECK, "bearing stress", "sigma_90", "R / (b * c)", "MPa")
     sheet.strength("fc0")
-    formula = "0.25 * fc0_d"
+    # The support is at the end of the beam.
+    sheet.give(Stage.STRENGTH, "bearing factor", "alpha_n", 1.0, clause="6.2.4")
+    formula, clause = "0.25 * fc0_d * alpha_n", "6.3.3"
     if sheet.timber.fc90_k is not None:
         name = "characteristic strength perpendicular to the grain"
         sheet.give(Stage.STRENGTH, name, "fc90_k", sheet.timber.fc90_k, "MPa")
-        formula = "min(0.25 * fc0_d, kmod * fc90_k / gamma_n)"
+        formula = "min(0.25 * fc0_d * alpha_n, kmod * fc90_k / gamma_n)"
+        clause = "6.3.3, INT-01"
     name = "design strength perpendicular to the grain"
-    sheet.calculate(Stage.STRENGTH, name, "fc90_d", formula, "MPa", clause="6.3.3")
+    sheet.calculate(Stage.STRENGTH, name, "fc90_d", formula, "MPa", clause=clause)
     sheet.ratio("sigma_90 / fc90_d", "6.3.3")
 
 
@@ -605,16 +623,40 @@ def _elastic_deflection(sheet: _Sheet, name: str, symbol: str, load: str) -> Non
     sheet.calculate(Stage.CHECK, name, symbol, formula, "mm")
 
 
-def _deflection_ratio(sheet: _Sheet, symbol: str, span_over: float) -> None:
-    limit = f"L / {span_over:.6g}"
-    sheet.calculate(Stage.CHECK, "deflection limit", "delta_lim", limit, "mm", clause="Table 21")
+def _digits(value: float) -> str:
+    """Number to write in a formula, without loss of precision."""
+    return f"{float(value):.15g}"
+
+
+def _limit_clause(beam: BeamContext, name: str) -> str:
+    """Source of a deflection limit. Empty if the user gave one outside Table 21."""
+    if beam.supports is Supports.CANTILEVER:
+        loose, strict = deflection.LOOSE_CANTILEVER_LIMITS, deflection.CANTILEVER_LIMITS
+    else:
+        loose, strict = deflection.LOOSE_SPAN_LIMITS, deflection.SPAN_LIMITS
+    if not getattr(loose, name) <= getattr(beam.limits, name) <= getattr(strict, name):
+        return ""
+    clause = "Table 21"
+    if getattr(beam.limits, name) == getattr(strict, name):
+        clause += ", INT-08"
+    if beam.supports in (Supports.FIXED_FIXED, Supports.FIXED_PINNED):
+        clause += ", INT-18"
+    return clause
+
+
+def _deflection_ratio(sheet: _Sheet, symbol: str, name: str) -> None:
+    """``name`` is the field of ``DeflectionLimits``."""
+    span_over = getattr(sheet.context.beam.limits, name)
+    clause = _limit_clause(sheet.context.beam, name)
+    limit = f"L / {_digits(span_over)}"
+    sheet.calculate(Stage.CHECK, "deflection limit", "delta_lim", limit, "mm", clause=clause)
     sheet.ratio(f"abs({symbol}) / delta_lim", "8.2")
 
 
 def _instantaneous(sheet: _Sheet) -> None:
     sheet.load("load of the rare combination", "q_s")
     _elastic_deflection(sheet, "instantaneous deflection", "delta_inst", "q_s")
-    _deflection_ratio(sheet, "delta_inst", sheet.context.beam.limits.instantaneous)
+    _deflection_ratio(sheet, "delta_inst", "instantaneous")
 
 
 def _from_variable_actions(sheet: _Sheet) -> None:
@@ -635,7 +677,7 @@ def _from_variable_actions(sheet: _Sheet) -> None:
 
 def _final(sheet: _Sheet) -> None:
     _final_deflection(sheet)
-    _deflection_ratio(sheet, "delta_fin", sheet.context.beam.limits.final)
+    _deflection_ratio(sheet, "delta_fin", "final")
 
 
 def _net_final(sheet: _Sheet) -> None:
@@ -644,7 +686,7 @@ def _net_final(sheet: _Sheet) -> None:
     sheet.calculate(
         Stage.CHECK, "net final deflection", "delta_net", "delta_fin - delta_0", "mm", clause="8.2"
     )
-    _deflection_ratio(sheet, "delta_net", sheet.context.beam.limits.net_final)
+    _deflection_ratio(sheet, "delta_net", "net_final")
 
 
 def _final_deflection(sheet: _Sheet) -> None:

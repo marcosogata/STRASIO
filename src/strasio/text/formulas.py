@@ -7,6 +7,7 @@ from strasio.core.report import Stage, Step
 from strasio.text.units import System, convert, number
 
 _GREEK = {
+    "alpha": "α",
     "beta": "β",
     "delta": "δ",
     "gamma": "γ",

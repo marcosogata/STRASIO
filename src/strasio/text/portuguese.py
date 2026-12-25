@@ -91,6 +91,7 @@ _STEPS = {
     "absolute limit": "Limite absoluto",
     "area": "Área",
     "auxiliary factor": "Fator auxiliar",
+    "bearing factor": "Fator da área de apoio",
     "bearing length": "Comprimento do apoio",
     "bearing stress": "Tensão no apoio",
     "bending flexibility": "Flexibilidade à flexão",
