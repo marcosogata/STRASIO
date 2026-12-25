@@ -259,9 +259,16 @@ def clause(text: str) -> str:
     return text.replace("Table", "Tabela")
 
 
-def combination(check: Check) -> str:
-    """Combination of actions that gives the result, such as "1,35 Cobertura"."""
+def combination(check: Check, *, short: bool = False) -> str:
+    """Combination of actions that gives the result, such as "1,35 Cobertura".
+
+    ``short`` writes the self-weight as "PP".
+    """
+
+    def label(name: str) -> str:
+        return "PP" if short and name == SELF_WEIGHT.name else action(name)
+
     return " + ".join(
-        action(name) if factor == 1 else f"{number(factor)} {action(name)}"
+        label(name) if factor == 1 else f"{number(factor)} {label(name)}"
         for name, factor in check.factors
     )

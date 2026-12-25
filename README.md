@@ -17,7 +17,16 @@ Requires Python 3.12 or newer and Git.
 python -m pip install git+https://github.com/marcosogata/STRASIO
 ```
 
-## Quick check of a beam
+## Window
+
+The window, in Portuguese, is under development for version 0.2. It already checks beams. To try it, install the program with its window library and open it:
+
+```
+python -m pip install "strasio[app] @ git+https://github.com/marcosogata/STRASIO"
+python -m strasio.app
+```
+
+## Quick check of a beam from Python
 
 Does a 150 × 400 mm C24 pine beam, 5 m long, carry a permanent load of 500 kg/m in moisture class 2?
 

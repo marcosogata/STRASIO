@@ -13,6 +13,12 @@ authors = [{ name = "Marcos Wilson Ogata" }]
 dynamic = ["version"]
 dependencies = []
 
+[project.optional-dependencies]
+app = ["PySide6-Essentials>=6.8"]
+
+[project.gui-scripts]
+strasio = "strasio.app:main"
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
 

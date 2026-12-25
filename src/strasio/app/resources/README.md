@@ -1,0 +1,2 @@
+- `fonts/`: Sofia Sans Semi Condensed, Copyright 2019 The Sofia Sans Project Authors, under the SIL Open Font License 1.1 (`fonts/OFL.txt`). The files are the weights 400, 600 and 700 of the variable font.
+- `strasio-icone.svg`: STRASIO logo. It is not covered by the GPL-3.0. See `docs/marca` in the repository.

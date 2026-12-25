@@ -59,15 +59,18 @@ def _at_least(value: float, minimum: float, unit: str) -> str:
 def summary_steps(check: Check) -> list[tuple[str, str]]:
     """Name and calculation of the steps that matter most, for a small panel.
 
-    These are the steps of the check itself and the calculated values they use.
+    These are the formulas of the check itself and the calculated values they use.
     """
     own = [step for step in check.steps if step.stage is Stage.CHECK]
     used = {item.symbol for step in own for item in step.inputs}
     chosen = [
         step
         for step in check.steps
-        if step.stage is Stage.CHECK
-        or (step.result.symbol in used and step.formula and step.stage is not Stage.MEMBER)
+        if step.formula
+        and (
+            step.stage is Stage.CHECK
+            or (step.result.symbol in used and step.stage is not Stage.MEMBER)
+        )
     ]
     return [(step_name(step), _short(step)) for step in chosen]
 
