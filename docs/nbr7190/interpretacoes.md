@@ -19,4 +19,13 @@ Trechos da norma que estão incompletos, vagos ou em conflito, e como o STRASIO 
 | INT-11 | 6.2.4 e 6.3.3 | O α_n, que aumenta a resistência em áreas pequenas de apoio, também multiplica o valor da Tabela 3? | Não multiplicar (exemplo 7) |
 | INT-12 | 6.4.3 e 6.4.4 | Em viga entalhada perto do apoio, dá para usar a cortante reduzida? | Usar a cortante total no entalhe (exemplo 9) |
 
-Todas foram aprovadas em 25/12/2026. As duas últimas surgiram ao resolver os [exemplos de validação](../validacao/v0.1.md).
+Aprovadas em 25/12/2026. As duas últimas surgiram ao resolver os [exemplos de validação](../validacao/v0.1.md).
+
+## Aguardando decisão
+
+Surgiram ao programar as resistências inclinadas às fibras.
+
+| Código | Item | Dúvida | Proposta |
+| --- | --- | --- | --- |
+| INT-13 | 6.2.3 e Tabela 3 | A tração perpendicular às fibras tem dois valores: 0,06 · f_t0,d e o da tabela. Na C24, o primeiro é cerca de duas vezes o segundo | Usar o menor, como na INT-01 |
+| INT-14 | 6.3.4 e 6.2.8 | Na flexão com fibras inclinadas, a norma manda reduzir f_m,d, mas não diz qual resistência perpendicular usar | Usar a de tração, que é a menor |
