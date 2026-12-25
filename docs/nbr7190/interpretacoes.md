@@ -29,7 +29,7 @@ Aprovadas em 25/12/2026. As INT-11 e INT-12 surgiram ao resolver os [exemplos de
 ## Nota sobre a INT-17
 
 - **Não soma:** a curvatura acidental de até L/300 na madeira serrada ou roliça.
-- **Soma sempre:** os momentos de excentricidade conhecida da carga, de força lateral e de curvatura de projeto.
+- **Soma sempre:** os momentos de excentricidade conhecida da carga, de força lateral, de curvatura de projeto e de deformações impostas.
 - **Curvatura acima de L/300:** a peça está fora do item 6.5.2, e o β_c da norma não vale para ela.
 
-O β_c = 0,2 equivale a uma flecha inicial menor que a tolerância. Em pilares C24 de 150 × 150 mm, com 1,5 a 6 m e flecha de L/300, o cálculo de 2ª ordem dá uma resistência cerca de 5% menor que a da norma, com a interação quadrática de 6.3.7, e de 5% a 15% menor, com a interação linear.
+O β_c = 0,2 equivale a uma flecha inicial menor que a tolerância. Em pilares C24 de 150 × 150 mm, com 1,5 a 6 m e flecha de L/300, o cálculo de 2ª ordem dá uma resistência cerca de 5% menor que a da norma, com a interação quadrática de 6.3.7, e de 5% a 15% menor, com a interação linear. A conta usa resistências características e E_0,05, como o λ_rel da norma.

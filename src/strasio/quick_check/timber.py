@@ -83,8 +83,8 @@ def check_forces(
 
     ``duration`` is the class of the leading variable action. ``net_area``
     deducts holes from the area that resists the axial force. In compression,
-    the moments given must include those from a known eccentricity and from
-    curvature that is part of the design. An accidental bow up to L/300 needs no
+    the moments given must include those from a known eccentricity, curvature that
+    is part of the design and imposed deformations. An accidental bow up to L/300 needs no
     moment (INT-17). ``unbraced_length`` is the distance between lateral supports
     of the compressed edge in bending, by default the member length.
     ``secondary`` relaxes the minimum dimensions.
@@ -104,8 +104,8 @@ def check_forces(
     )
     if forces.N < 0:
         left_out += [
-            "moments from known eccentricity and design curvature (6.5.5), "
-            "unless included in the given moments",
+            "moments from known eccentricity, design curvature and imposed deformations "
+            "(6.5.5), unless included in the given moments",
             "accidental bow above L/300 (6.5.2)",
         ]
     left_out += [_BEARING, "deflections and vibration"]

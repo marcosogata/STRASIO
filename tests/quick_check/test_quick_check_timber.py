@@ -503,9 +503,10 @@ def test_bending_about_the_weak_axis_needs_no_lateral_stability_check():
     ):
         assert "lateral stability" not in {check.name for check in report.checks}
         assert not any("6.5.6" in item for item in report.not_checked)
-    # About the strong axis the same plank still needs the check.
-    strong = check_forces(plank, Forces(My=1e5), "long", 1)
-    assert "lateral stability" in {check.name for check in strong.checks}
+    # About the strong axis the same plank still needs the check, alone or not.
+    for forces in (Forces(My=1e5), Forces(Mx=1e5, My=1e5)):
+        checks = check_forces(plank, forces, "long", 1).checks
+        assert "lateral stability" in {check.name for check in checks}
 
 
 def test_uplift_does_not_hide_the_other_omissions():
