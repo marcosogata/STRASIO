@@ -2,7 +2,32 @@
 
 STRASIO (STRuctural Analysis SuIte and Optimization) is a software to help structural engineers in their designs, offering an open-source option to verify and understand the calculations and procedures.
 
-> **Status:** requirements stage. There is nothing to install yet. The first usable version, v0.1, will check single timber members.
+> **Status:** early development. The quick check of single timber members works from Python code. There is no graphical interface or installer yet, and no released version.
+
+## Quick check of a beam
+
+Does a 150 × 400 mm C24 pine beam, 5 m long, carry a permanent load of 500 kg/m in moisture class 2?
+
+```python
+from strasio.codes.nbr7190 import structural_class
+from strasio.codes.nbr8681 import PermanentAction, PermanentType
+from strasio.core import Member, RectangularSection
+from strasio.quick_check import check_beam
+
+beam = Member(
+    section=RectangularSection(b=150, h=400),  # mm
+    material=structural_class("C24"),
+    length=5000,  # mm
+)
+dead = PermanentAction("dead load", PermanentType.GENERAL_CONSTRUCTION)
+
+report = check_beam(beam, {dead: 4.905}, moisture=2)  # kN/m
+
+print(report.passes, report.governing.name)
+for check in report.checks:
+    print(f"{check.name}: {check.ratio:.0%}")
+print("Not checked:", *report.not_checked, sep="\n- ")
+```
 
 ## What it will do
 
