@@ -1,5 +1,6 @@
 """Small controls shared by the dialogs."""
 
+import re
 from collections.abc import Callable
 
 from PySide6.QtCore import QRectF, QSize, Qt
@@ -10,7 +11,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QSizePolicy,
+    QStyle,
     QStyledItemDelegate,
+    QStyleOptionViewItem,
     QWidget,
 )
 
@@ -18,6 +21,9 @@ from strasio.app import theme
 from strasio.app.drawing import Drawing
 from strasio.core import Supports
 from strasio.text import option
+
+_NUMBER = re.compile(r"-?(\d+(,\d*)?|\d{1,3}(\.\d{3})+,\d*|\d*\.\d+|,\d+)", re.ASCII)
+_AMBIGUOUS = re.compile(r"-?[1-9]\d{0,2}\.\d{3}")
 
 RATIO_ROLE = Qt.ItemDataRole.UserRole + 1
 
@@ -38,14 +44,17 @@ def label(text: str, buddy: QWidget | None = None) -> QLabel:
 
 
 def parse_number(text: str) -> float:
-    """Number typed by the user, with comma or point as decimal mark."""
-    cleaned = text.strip().replace(" ", "").replace("\u00a0", "")
+    """Number typed by the user, with decimal comma and thousands with points or spaces.
+
+    A point is also accepted as the decimal mark, except where it could separate
+    thousands: "1.500" is refused, because it may mean 1500 or 1.5.
+    """
+    cleaned = text.strip().replace(" ", "").replace("\u00a0", "").replace("\u2212", "-")
+    if not _NUMBER.fullmatch(cleaned) or _AMBIGUOUS.fullmatch(cleaned):
+        raise ValueError(text)
     if "," in cleaned:
         cleaned = cleaned.replace(".", "").replace(",", ".")
-    value = float(cleaned)
-    if value != value or value in (float("inf"), float("-inf")):
-        raise ValueError(text)
-    return value
+    return float(cleaned)
 
 
 def write_number(value: float) -> str:
@@ -89,7 +98,9 @@ class NumberField(QLineEdit):
         return value
 
     def _show_validity(self) -> None:
-        self.setProperty("invalid", not self.valid)
+        valid = self.valid
+        self.setProperty("invalid", not valid)
+        self.setToolTip("" if valid else "Fora do intervalo aceito. Use vírgula nos decimais.")
         self.style().unpolish(self)
         self.style().polish(self)
 
@@ -135,6 +146,17 @@ class SupportButton(QAbstractButton):
         painter.setPen(QColor(theme.INK))
         box = QRectF(0, 38, self.width(), 18)
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.text())
+
+
+class ColourDelegate(QStyledItemDelegate):
+    """Keeps the colour of a text when its row is selected, which the style sheet replaces."""
+
+    def paint(self, painter: QPainter, option_, index) -> None:
+        plain = QStyleOptionViewItem(option_)
+        if plain.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(plain.rect, QColor(theme.SELECTED))
+            plain.state &= ~QStyle.StateFlag.State_Selected
+        super().paint(painter, plain, index)
 
 
 class UtilisationDelegate(QStyledItemDelegate):

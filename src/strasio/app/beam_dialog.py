@@ -1,5 +1,7 @@
 """Quick check of a beam."""
 
+from collections.abc import Callable
+from dataclasses import replace
 from enum import Enum
 from html import escape
 
@@ -31,6 +33,7 @@ from strasio.app.drawing import Drawing, end_grain, moment_diagram, moment_shape
 from strasio.app.load_dialog import LoadDialog
 from strasio.app.widgets import (
     RATIO_ROLE,
+    ColourDelegate,
     NumberField,
     SupportButton,
     UtilisationDelegate,
@@ -83,14 +86,21 @@ class BeamSketch(QWidget):
         self.setFixedSize(452, 138)
         self.data: BeamInput | None = None
         self.load = 0.0
-        """Characteristic load, kN/m."""
-        self.moment = 0.0
-        """Design load times the span squared, kN m, for the moment diagram."""
+        """Design load of the combination that governs bending, kN/m."""
         self.unit = ForceUnit.KN
         self.setAccessibleName("Desenho da viga")
 
-    def show_beam(self, data: BeamInput, load: float, moment: float, unit: ForceUnit) -> None:
-        self.data, self.load, self.moment, self.unit = data, load, moment, unit
+    def clear(self) -> None:
+        self.data = None
+        self.setAccessibleDescription("")
+        self.setToolTip("")
+        self.update()
+
+    def show_beam(self, data: BeamInput, check: Check, unit: ForceUnit) -> None:
+        """``check`` is the bending check, which gives the combination to draw."""
+        self.data, self.unit = replace(data), unit
+        self.load = next(step.result.value for step in check.steps if step.result.symbol == "q_d")
+        self.setToolTip(f"Combinação que governa a flexão: {text.combination(check)}")
         self.setAccessibleDescription(
             f"Viga {text.option(data.supports).lower()} de {number(data.span)} metros"
         )
@@ -109,9 +119,10 @@ class BeamSketch(QWidget):
         middle = QPointF(left + width / 2, 8)
         if self.load:
             drawing.uniform_load(length, upwards=self.load < 0)
-            drawing.text(middle, f"{self.unit.write(abs(self.load))} {self.unit.load}")
-        if self.moment:
-            moments = [self.moment * value for value in moment_shape(self.data.supports)]
+            shown = f"{self.unit.write(abs(self.load))} {self.unit.load}"
+            drawing.text(middle, f"Carga de cálculo: {shown}")
+            total = self.load * self.data.span**2
+            moments = [total * value for value in moment_shape(self.data.supports)]
             box = QRectF(left, 72, width, 36)
 
             def write(value: float) -> str:
@@ -199,9 +210,9 @@ class BeamDialog(QDialog):
         self.name.setFixedWidth(82)
         self.shape = _combo(["Retangular", "Circular"], 92)
         self.shape.setCurrentIndex(int(data.circular))
-        self.width_ = NumberField(data.width, _positive)
-        self.height_ = NumberField(data.height, _positive)
-        self.span = NumberField(data.span, _positive)
+        self.width_ = NumberField(data.width, _between(0.5, 500))
+        self.height_ = NumberField(data.height, _between(0.5, 500))
+        self.span = NumberField(data.span, _between(0.05, 200))
         self.timber = _combo(list(TIMBERS), 92)
         self.timber.setCurrentText(data.timber)
         self.moisture = _combo([f"Classe {number_}" for number_ in range(1, 5)], 92)
@@ -274,10 +285,10 @@ class BeamDialog(QDialog):
         column = QVBoxLayout(box)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(4)
-        self.bearing = NumberField(data.bearing, _positive, optional=True, width=50)
+        self.bearing = NumberField(data.bearing, _between(0.1, 1000), optional=True, width=50)
         self.bearing.setPlaceholderText("–")
-        self.camber = NumberField(data.camber, lambda value: value >= 0, width=50)
-        self.bracing = NumberField(data.bracing, _positive, optional=True, width=50)
+        self.camber = NumberField(data.camber, _between(0, 5000), width=50)
+        self.bracing = NumberField(data.bracing, _between(0.01, 200), optional=True, width=50)
         self.bracing.setPlaceholderText("vão")
         self.limits = _combo(["Rígida", "Folgada"], 78)
         self.limits.setCurrentIndex(int(data.loose_limits))
@@ -323,6 +334,7 @@ class BeamDialog(QDialog):
         self.warning.setWordWrap(True)
         column.addStretch(1)
         for part in (self.verdict, self.governing, self.warning):
+            part.setTextFormat(Qt.TextFormat.PlainText)  # may hold names typed by the user
             column.addWidget(part)
         column.addStretch(1)
         self.sketch = BeamSketch()
@@ -346,6 +358,7 @@ class BeamDialog(QDialog):
         rows = self.results.verticalHeader()
         rows.setDefaultSectionSize(20)
         self.results.setFixedHeight(22 + _MOST_CHECKS * 20 + 2)
+        self.results.setItemDelegate(ColourDelegate(self.results))
         self.results.setItemDelegateForColumn(4, UtilisationDelegate(self.results))
         self.results.itemSelectionChanged.connect(self._show_calculation)
         return self.results
@@ -357,6 +370,7 @@ class BeamDialog(QDialog):
         self.omission_box = group("Você ainda precisa verificar")
         self.calculation = _browser("Conta da verificação escolhida")
         self.omissions = _browser("Você ainda precisa verificar")
+        self.omissions.document().setIndentWidth(12)
         for box, browser, stretch in (
             (self.calculation_box, self.calculation, 1),
             (self.omission_box, self.omissions, 1),
@@ -496,6 +510,7 @@ class BeamDialog(QDialog):
         self.calculation_box.setTitle("Conta")
         self.calculation.clear()
         self.omissions.clear()
+        self.sketch.clear()
 
     def _show_report(self) -> None:
         report = self.report
@@ -506,7 +521,7 @@ class BeamDialog(QDialog):
         self.warning.setText("A estabilidade lateral não foi verificada.")
         self.warning.setVisible(unchecked)
         items = "".join(f"<li>{escape(text.omission(item))}</li>" for item in report.not_checked)
-        self.omissions.setHtml(f'<ul style="margin: 0; -qt-list-indent: 0">{items}</ul>')
+        self.omissions.setHtml(f'<ul style="margin: 0">{items}</ul>')
 
         checks = sorted(report.checks, key=lambda check: -check.ratio)
         with QSignalBlocker(self.results):
@@ -516,9 +531,7 @@ class BeamDialog(QDialog):
             self.results.selectRow(0)
         self._checks = checks
         self._show_calculation()
-        loads = [load.value for load in self.data.loads] + [self.data.self_weight]
-        moment = _design_load(report) * self.data.span**2
-        self.sketch.show_beam(self.data, sum(loads), moment, self.unit)
+        self.sketch.show_beam(self.data, report["bending"], self.unit)
 
     def _write_check(self, row: int, check: Check) -> None:
         contents = (
@@ -555,16 +568,9 @@ class BeamDialog(QDialog):
         )
 
 
-def _design_load(report: Report) -> float:
-    """Design load of the bending check, kN/m."""
-    for step in report["bending"].steps:
-        if step.result.symbol == "q_d":
-            return step.result.value
-    raise AssertionError("the bending check of a beam always has a design load")
-
-
-def _positive(value: float) -> bool:
-    return value > 0
+def _between(lowest: float, highest: float) -> Callable[[float], bool]:
+    """Range of a field. Wide enough for any real beam, and the calculation holds in it."""
+    return lambda value: lowest <= value <= highest
 
 
 def _combo(items: list[str], width: int) -> QComboBox:

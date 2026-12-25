@@ -7,15 +7,15 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFontMetrics
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QPushButton
 
 from strasio import text
 from strasio.app import theme
 from strasio.app.beam_dialog import BeamDialog, ForceUnit
 from strasio.app.beam_input import TIMBERS, BeamInput, InputError, LoadInput
-from strasio.app.drawing import moment_shape
+from strasio.app.drawing import Drawing, moment_diagram, moment_shape
 from strasio.app.load_dialog import LoadDialog
 from strasio.app.main_window import MainWindow
 from strasio.app.widgets import NumberField, parse_number
@@ -37,9 +37,22 @@ def _roof():
     return LoadInput("Cobertura e forro", 4.905, PermanentType.GENERAL_CONSTRUCTION)
 
 
+WIND = LoadInput("Vento", -9, VariableType.WIND, LoadDuration.INSTANTANEOUS)
+USE = LoadInput("Uso", 4.905, VariableType.RESIDENTIAL)
+
+
 def _example(**changes):
     """The approved example."""
     return BeamInput(moisture=2, loads=[_roof()], grouped_permanent=True, **changes)
+
+
+@pytest.fixture(autouse=True)
+def no_hidden_errors(monkeypatch):
+    """An exception inside a slot of Qt is only printed. Here it fails the test."""
+    errors = []
+    monkeypatch.setattr("sys.excepthook", lambda *error: errors.append(error[1]))
+    yield
+    assert not errors
 
 
 @pytest.fixture
@@ -92,6 +105,19 @@ def test_units_of_the_optional_fields():
     assert data.report() == expected
 
 
+def test_type_and_duration_of_the_loads_reach_the_calculation():
+    actions = [load.action() for load in (_roof(), WIND, USE)]
+    assert actions[0] == PermanentAction("Cobertura e forro", PermanentType.GENERAL_CONSTRUCTION)
+    assert (actions[1].type, actions[1].duration) == (
+        VariableType.WIND,
+        LoadDuration.INSTANTANEOUS,
+    )
+    assert (actions[2].type, actions[2].duration) == (VariableType.RESIDENTIAL, LoadDuration.LONG)
+    loose = _example(loose_limits=True).report()
+    assert loose["instantaneous deflection"].capacity == pytest.approx(5000 / 300)
+    assert loose["net final deflection"].capacity == pytest.approx(5000 / 250)
+
+
 def test_loose_limits_and_free_end():
     strict = _example(supports=Supports.CANTILEVER, span=2).report()
     loose = _example(supports=Supports.CANTILEVER, span=2, loose_limits=True).report()
@@ -128,19 +154,34 @@ def test_problems_are_explained_in_portuguese(changes, message):
 
 
 @pytest.mark.parametrize(
-    ("typed", "value"), [("5", 5), ("2,5", 2.5), ("2.5", 2.5), ("1.234,5", 1234.5), (" -3 ", -3)]
+    ("typed", "value"),
+    [
+        ("5", 5),
+        ("2,5", 2.5),
+        ("2.5", 2.5),
+        ("0.125", 0.125),
+        (",5", 0.5),
+        ("1.234,5", 1234.5),
+        ("1 234,5", 1234.5),
+        ("1500", 1500),
+        (" -3 ", -3),
+        ("\u22123", -3),
+    ],
 )
 def test_numbers_typed_by_the_user(typed, value):
     assert parse_number(typed) == value
 
 
-@pytest.mark.parametrize("typed", ["", "abc", "nan", "inf", "1,2,3"])
+@pytest.mark.parametrize(
+    "typed", ["", "abc", "nan", "inf", "1,2,3", "1.500", "-1.500", "1,500.5", "1e3", "12.34,5"]
+)
 def test_texts_that_are_not_numbers(app, typed):
     with pytest.raises(ValueError):
         parse_number(typed)
     field = NumberField(1, lambda value: value > 0)
     field.setText(typed)
     assert not field.valid
+    assert "vírgula" in field.toolTip()
     assert field.property("invalid")
 
 
@@ -190,13 +231,22 @@ def test_each_support_case_gives_its_own_result(dialog, supports):
     dialog.grab()
 
 
-def test_everything_not_checked_is_on_the_screen(dialog):
-    for supports in Supports:
-        _choose(dialog, supports)
-        QApplication.processEvents()
-        shown = dialog.omissions.toPlainText().splitlines()
-        assert shown == [text.omission(item) for item in dialog.report.not_checked]
-        assert dialog.omissions.verticalScrollBar().maximum() == 0, supports
+@pytest.mark.parametrize("circular", [False, True])
+@pytest.mark.parametrize("supports", list(Supports))
+def test_everything_not_checked_is_on_the_screen(app, supports, circular):
+    """Also with the loads that bring more warnings: variable and upwards."""
+    dialog = BeamDialog(None, _example(supports=supports, circular=circular))
+    dialog.show()
+    for bearing in ("", "10"):
+        dialog.bearing.setText(bearing)
+        for loads in ([_roof()], [_roof(), USE], [_roof(), USE, WIND]):
+            dialog.data.loads = loads
+            dialog.recalculate()
+            QApplication.processEvents()
+            shown = dialog.omissions.toPlainText().splitlines()
+            assert shown == [text.omission(item) for item in dialog.report.not_checked]
+            assert dialog.omissions.verticalScrollBar().maximum() == 0, shown
+    dialog.close()
 
 
 def test_cantilever_warns_beside_the_result(dialog):
@@ -211,6 +261,78 @@ def test_failure_is_shown(dialog):
     _choose(dialog, Supports.CANTILEVER)
     assert dialog.verdict.text() == "Não passa"
     assert theme.FAIL in dialog.verdict.styleSheet()
+    for row, check in enumerate(dialog._checks):
+        red = dialog.results.item(row, 0).foreground().color().name().upper() == theme.FAIL
+        assert red == (check.ratio > 1)
+    assert dialog.results.currentRow() == 0
+    assert _has_colour(dialog.results, theme.FAIL, (0, 22, 150, 20)), "also when selected"
+
+
+def _pixels(widget, box):
+    left, top, width, height = box
+    image = widget.grab().toImage()
+    return {
+        image.pixelColor(x, y).name().upper()
+        for x in range(left, left + width)
+        for y in range(top, top + height)
+    }
+
+
+def _has_colour(widget, colour, box):
+    return colour in _pixels(widget, box)
+
+
+def test_sketch_draws_the_combination_that_governs_bending(dialog):
+    sketch = dialog.sketch
+    assert sketch.load == pytest.approx(6.955, abs=1e-3)
+    assert "1,35 Cobertura e forro" in sketch.toolTip()
+    # Upwards: the arrows and the moment change together.
+    dialog.data.loads = [LoadInput("Permanente", 2, PermanentType.GENERAL_CONSTRUCTION)]
+    dialog.data.loads.append(LoadInput("Vento", -3, VariableType.WIND))
+    dialog.recalculate()
+    steps = {step.result.symbol: step.result.value for step in dialog.report["bending"].steps}
+    assert sketch.load == steps["q_d"]
+    assert steps["M_xd"] == pytest.approx(sketch.load * 1e6 * 25 / 8)
+
+
+def test_moment_diagram_is_on_the_tension_side(app):
+    def rows(moment):
+        image = QImage(200, 100, QImage.Format.Format_RGB32)
+        image.fill(QColor("white"))
+        painter = QPainter(image)
+        painter.setFont(theme.font(12))
+        labels = []
+
+        def write(value):
+            labels.append(value)
+            return ""
+
+        moments = [moment * value for value in moment_shape(Supports.PINNED_PINNED)]
+        moment_diagram(painter, QRectF(20, 20, 160, 50), moments, write)
+        painter.end()
+        found = [y for y in range(100) if image.pixelColor(60, y).name().upper() == theme.DIAGRAM]
+        return found, labels
+
+    sagging, label = rows(1)
+    assert min(sagging) <= 22 and label == [pytest.approx(1 / 8)]
+    hogging, label = rows(-1)
+    assert max(hogging) >= 68 and label == [pytest.approx(-1 / 8)]
+
+
+@pytest.mark.parametrize("supports", list(Supports))
+def test_each_support_has_its_drawing(app, supports):
+    """Ink below the left and the right ends: supports and walls differ."""
+
+    def ink(kind):
+        image = QImage(160, 80, QImage.Format.Format_RGB32)
+        image.fill(QColor("white"))
+        painter = QPainter(image)
+        Drawing(painter, 30, 30, 40).supports(kind, 100 / 30)
+        painter.end()
+        return bytes(image.constBits())
+
+    others = [ink(other) for other in Supports if other is not supports]
+    assert ink(supports) not in others
 
 
 def test_wrong_field_clears_the_old_result(dialog):
@@ -218,10 +340,51 @@ def test_wrong_field_clears_the_old_result(dialog):
     assert dialog.report is None
     assert dialog.verdict.text() == "Sem resultado"
     assert dialog.results.rowCount() == 0
+    assert dialog.sketch.data is None, "the old drawing also goes away"
     assert dialog.calculation.toPlainText() == dialog.omissions.toPlainText() == ""
     assert not dialog.warning.isVisible()
     dialog.width_.setText("15")
     assert dialog.verdict.text() == "Passa"
+
+
+def test_every_way_of_leaving_a_field_wrong(dialog):
+    """Sizes that no beam has are refused before the calculation."""
+    for field, values in (
+        (dialog.width_, ("1e200", "0", "100000", "0,0001")),
+        (dialog.height_, ("0", "9999999999")),
+        (dialog.span, ("0", "1000", "0,000001")),
+        (dialog.bearing, ("0", "-1")),
+        (dialog.bracing, ("0",)),
+        (dialog.camber, ("-1", "x")),
+    ):
+        before = field.text()
+        if field is dialog.bearing:
+            assert field.isEnabled()
+        for value in values:
+            field.setText(value)
+            assert dialog.verdict.text() == "Sem resultado", value
+            assert dialog.sketch.data is None
+        field.setText(before)
+        assert dialog.verdict.text() == "Passa"
+
+
+def test_unexpected_problem_does_not_leave_the_old_result(dialog, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OverflowError("too large")
+
+    monkeypatch.setattr("strasio.app.beam_input.check_beam", fail)
+    dialog.span.setText("6")
+    assert dialog.report is None
+    assert dialog.verdict.text() == "Sem resultado"
+
+
+def test_names_typed_by_the_user_are_plain_text(dialog):
+    dialog.data.loads = [_roof(), _roof()]
+    for load in dialog.data.loads:
+        load.name = "<b>Q & G</b>"
+    dialog.recalculate()
+    assert dialog.governing.textFormat() is Qt.TextFormat.PlainText
+    assert "<b>Q & G</b>" in dialog.governing.text()
 
 
 def test_problem_in_the_data_clears_the_old_result(dialog):
@@ -270,6 +433,25 @@ def test_units_change_the_screen_and_not_the_result(dialog):
     assert dialog.report == before
     assert _rows(dialog.loads)[1] == ["Cobertura e forro", "Permanente", "500,0"]
     assert dialog.loads.horizontalHeaderItem(2).text() == "kgf/m"
+    assert dialog.loads.item(0, 2).text() == "25,2"
+    assert dialog.sketch.unit is ForceUnit.KGF
+
+
+def test_load_typed_in_kgf(dialog, monkeypatch):
+    dialog.units.setCurrentIndex(1)
+
+    def fill(load_dialog):
+        load_dialog.name.setText("Telhas")
+        load_dialog.value.setText("100")
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(LoadDialog, "exec", fill)
+    dialog.add_button.click()
+    assert dialog.data.loads[-1].value == pytest.approx(0.981)
+    dialog.loads.selectRow(1)
+    dialog.edit_button.click()
+    assert dialog.data.loads[0].name == "Telhas"
+    assert dialog.data.loads[0].type is PermanentType.GENERAL_CONSTRUCTION
 
 
 def test_no_text_is_cut(dialog):

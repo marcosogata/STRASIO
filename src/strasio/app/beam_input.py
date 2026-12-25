@@ -120,7 +120,7 @@ class BeamInput:
                 camber=self.camber,
                 limits=self.limits,
             )
-        except ValueError as error:
+        except (ValueError, ArithmeticError) as error:
             raise InputError(f"Não foi possível verificar: {error}") from error
 
     def _validate(self) -> None:

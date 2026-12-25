@@ -50,7 +50,7 @@ class LoadDialog(QDialog):
             if duration is not LoadDuration.PERMANENT:
                 self.duration.addItem(option(duration), duration)
         start = None if not load.name else round(load.value * factor, 10)
-        self.value = NumberField(start, lambda value: value != 0, width=80)
+        self.value = NumberField(start, lambda value: 0 < abs(value) <= 1e6, width=80)
         self.value.setPlaceholderText(unit)
 
         self.kind.setCurrentIndex(0 if load.permanent else 1)
