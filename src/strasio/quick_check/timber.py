@@ -83,10 +83,11 @@ def check_forces(
 
     ``duration`` is the class of the leading variable action. ``net_area``
     deducts holes from the area that resists the axial force. In compression,
-    the moments given must include those from eccentricity and initial
-    curvature (INT-17). ``unbraced_length`` is the distance between
-    lateral supports of the compressed edge in bending, by default the member
-    length. ``secondary`` relaxes the minimum dimensions.
+    the moments given must include those from a known eccentricity and from
+    curvature that is part of the design. An accidental bow up to L/300 needs no
+    moment (INT-17). ``unbraced_length`` is the distance between lateral supports
+    of the compressed edge in bending, by default the member length.
+    ``secondary`` relaxes the minimum dimensions.
     """
     area = member.section.area
     if net_area is None:
@@ -102,10 +103,11 @@ def check_forces(
         member, forces, duration, moisture, net_area, unbraced_length, secondary
     )
     if forces.N < 0:
-        left_out.append(
-            "moments from eccentricity and initial curvature (6.5.5, INT-17), "
-            "unless included in the given moments"
-        )
+        left_out += [
+            "moments from known eccentricity and design curvature (6.5.5), "
+            "unless included in the given moments",
+            "accidental bow above L/300 (6.5.2)",
+        ]
     left_out += [_BEARING, "deflections and vibration"]
     return Report(tuple(checks), (*left_out, *_ALWAYS_OUT))
 
@@ -355,8 +357,7 @@ def _lateral_checks(
             left_out.append("lateral stability of a section that is not rectangular (6.5.7)")
             continue
         if depth < breadth:
-            left_out.append("lateral stability in bending about the weak axis (6.5.6)")
-            continue
+            continue  # INT-15: bent about the weak axis, the beam does not tip over
         ratio = stability.lateral_stability(
             abs(moment) / modulus + sigma_c, unbraced_length, breadth, depth, values
         )
