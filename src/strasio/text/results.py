@@ -1,11 +1,13 @@
 """Sentences and columns that summarise a report."""
 
+import re
+
 from strasio.core.report import Check, Report, Stage, Step
 from strasio.text.formulas import numbers, system_of
 from strasio.text.portuguese import check_name, step_name
 from strasio.text.units import number, quantity
 
-_MASCULINE = {"bearing": False, "maximum length": True, "shear": True}
+_MASCULINE = {"maximum length", "shear"}
 
 
 def percentage(ratio: float) -> str:
@@ -23,7 +25,7 @@ def verdict(report: Report) -> str:
 def governing(report: Report) -> str:
     """Sentence such as "Governa a flecha final líquida, com 66% do limite."."""
     check = report.governing
-    article = "o" if _MASCULINE.get(check.name) else "a"
+    article = "o" if check.name in _MASCULINE else "a"
     name = check_name(check.name)
     return (
         f"Governa {article} {name[0].lower()}{name[1:]}, com {percentage(check.ratio)} do limite."
@@ -73,5 +75,6 @@ def _short(step: Step) -> str:
     if step.result.symbol == "ratio":
         result = percentage(step.result.value)
     shown = numbers(step)
+    visible = re.sub("<[^>]*>", "", shown)
     # Long formulas do not fit beside the name. The report in PDF shows them.
-    return f"{shown} = {result}" if shown and len(shown) <= 34 else result
+    return f"{shown} = {result}" if shown and len(visible) <= 34 else result
