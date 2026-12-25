@@ -1,4 +1,9 @@
-# STRASIO
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/marca/svg/strasio-horizontal-negativo.svg">
+    <img src="docs/marca/svg/strasio-horizontal.svg" alt="STRASIO" width="420">
+  </picture>
+</h1>
 
 STRASIO (STRuctural Analysis SuIte and Optimization) is a software to help structural engineers in their designs, offering an open-source option to verify and understand the calculations and procedures.
 
@@ -84,6 +89,7 @@ pytest
 - [Como colaborar](CONTRIBUTING.md) (project rules, in Portuguese)
 - [Interpretações da NBR 7190-1](docs/nbr7190/interpretacoes.md)
 - [Exemplos de validação da v0.1](docs/validacao/v0.1.md)
+- [Identidade visual](docs/marca/README.md)
 
 ## Disclaimer
 
@@ -91,4 +97,6 @@ STRASIO supports engineering work and does not replace the judgement of a qualif
 
 ## License
 
-[GNU General Public License v3.0](LICENSE).
+The code and the technical documents are licensed under the [GNU General Public License v3.0](LICENSE).
+
+The STRASIO name and logo, including the files in [docs/marca](docs/marca/README.md), are not covered by that license. You may use them, unaltered, to refer to the project, for example in papers, classes and links. A modified version of STRASIO must be distributed under a different name and logo.
