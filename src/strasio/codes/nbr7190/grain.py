@@ -3,7 +3,6 @@
 from math import cos, isfinite, radians, sin
 
 from strasio.codes.nbr7190.design_values import GAMMA_NORMAL, DesignValues
-from strasio.codes.nbr7190.timber import Timber
 from strasio.core._validation import require_positive
 
 # NBR 7190-1:2022, Table 6: (bearing length along the grain in mm, alpha_n)
@@ -43,7 +42,7 @@ def bearing_factor(length: float, end_distance: float) -> float:
     raise AssertionError("unreachable: lengths of 150 mm or more return earlier")
 
 
-def compression_perpendicular(timber: Timber, values: DesignValues, alpha_n: float = 1.0) -> float:
+def compression_perpendicular(values: DesignValues, alpha_n: float = 1.0) -> float:
     """Design compressive strength perpendicular to the grain, MPa.
 
     NBR 7190-1:2022, 6.3.3. INT-01: the smaller of 0.25 fc0,d alpha_n and the
@@ -53,12 +52,12 @@ def compression_perpendicular(timber: Timber, values: DesignValues, alpha_n: flo
     if not 1 <= alpha_n <= 2:
         raise ValueError(f"alpha_n must be from 1 to 2, got {alpha_n}")
     from_parallel = 0.25 * values.fc0_d * alpha_n
-    if timber.fc90_k is None:
+    if values.timber.fc90_k is None:
         return from_parallel
-    return min(from_parallel, values.kmod * timber.fc90_k / GAMMA_NORMAL)
+    return min(from_parallel, values.kmod * values.timber.fc90_k / GAMMA_NORMAL)
 
 
-def tension_perpendicular(timber: Timber, values: DesignValues) -> float:
+def tension_perpendicular(values: DesignValues) -> float:
     """Design tensile strength perpendicular to the grain, MPa.
 
     Only for the Hankinson formula: NBR 7190-1:2022, 6.2.3, does not allow the
@@ -66,9 +65,9 @@ def tension_perpendicular(timber: Timber, values: DesignValues) -> float:
     the value from Table 3.
     """
     from_parallel = 0.06 * values.ft0_d
-    if timber.ft90_k is None:
+    if values.timber.ft90_k is None:
         return from_parallel
-    return min(from_parallel, values.kmod * timber.ft90_k / GAMMA_NORMAL)
+    return min(from_parallel, values.kmod * values.timber.ft90_k / GAMMA_NORMAL)
 
 
 def strength_at_angle(f0: float, f90: float, angle: float) -> float:

@@ -18,15 +18,15 @@ def test_example_2_perpendicular_strengths(examples):
     given, expected = examples["02"]["input"], examples["02"]["expected"]
     timber = clear_wood_class(given["strength_class"])
     values = design_values(timber, given["load_duration"], given["moisture_class"])
-    assert tension_perpendicular(timber, values) == pytest.approx(expected["ft90_d"], rel=1e-3)
-    assert compression_perpendicular(timber, values) == pytest.approx(expected["fc90_d"], rel=1e-3)
+    assert tension_perpendicular(values) == pytest.approx(expected["ft90_d"], rel=1e-3)
+    assert compression_perpendicular(values) == pytest.approx(expected["fc90_d"], rel=1e-3)
 
 
 def test_example_6_compression_at_an_angle(examples):
     given, expected = examples["06"]["input"], examples["06"]["expected"]
     timber = structural_class(given["strength_class"])
     values = design_values(timber, given["load_duration"], given["moisture_class"])
-    fc90_d = compression_perpendicular(timber, values)
+    fc90_d = compression_perpendicular(values)
     assert fc90_d == pytest.approx(expected["fc90_d"], rel=1e-3)
     strength = strength_at_angle(values.fc0_d, fc90_d, given["angle"])
     assert strength == pytest.approx(expected["fc_alpha_d"], rel=1e-3)
@@ -40,7 +40,7 @@ def test_example_7_bearing(examples):
     assert alpha_n == pytest.approx(expected["alpha_n"], rel=1e-3)
     sigma = given["N_d"] / (given["bearing_length"] * given["bearing_width"])
     assert sigma == pytest.approx(expected["sigma"], rel=1e-3)
-    ratio = sigma / compression_perpendicular(timber, values, alpha_n)
+    ratio = sigma / compression_perpendicular(values, alpha_n)
     assert ratio == pytest.approx(expected["ratio"], rel=1e-3)
 
 
@@ -75,8 +75,8 @@ def test_the_gain_applies_only_to_the_expression_from_parallel_strength():
     timber = structural_class("D40")
     values = design_values(timber, "long", 1)
     table = 0.7 * 8.3 / 1.4
-    assert compression_perpendicular(timber, values) == pytest.approx(0.25 * values.fc0_d)
-    assert compression_perpendicular(timber, values, 2.0) == pytest.approx(table)
+    assert compression_perpendicular(values) == pytest.approx(0.25 * values.fc0_d)
+    assert compression_perpendicular(values, 2.0) == pytest.approx(table)
 
 
 def test_hankinson_limits():
@@ -86,16 +86,20 @@ def test_hankinson_limits():
     assert strength_at_angle(10, 1, 90) == pytest.approx(1)
 
 
+def test_equal_strengths_do_not_change_with_the_angle():
+    assert strength_at_angle(10, 10, 45) == pytest.approx(10)
+
+
 def test_tension_perpendicular_uses_the_smaller_value():
     timber = structural_class("C24")
     values = design_values(timber, "permanent", 2)
-    assert tension_perpendicular(timber, values) == pytest.approx(0.54 * 0.4 / 1.4)
+    assert tension_perpendicular(values) == pytest.approx(0.54 * 0.4 / 1.4)
 
 
 def test_tension_perpendicular_from_parallel_strength_can_govern():
     timber = replace(structural_class("C24"), ft0_k=6, ft90_k=0.5)
     values = design_values(timber, "long", 1)
-    assert tension_perpendicular(timber, values) == pytest.approx(0.06 * 0.7 * 6 / 1.4)
+    assert tension_perpendicular(values) == pytest.approx(0.06 * 0.7 * 6 / 1.4)
 
 
 @pytest.mark.parametrize("length", [0, -10, nan])
@@ -114,11 +118,11 @@ def test_bearing_at_the_very_end_is_valid():
     assert bearing_factor(20, 0) == 1.0
 
 
-@pytest.mark.parametrize("alpha_n", [170, 0.9, -1, nan])
+@pytest.mark.parametrize("alpha_n", [170, 2.1, 0.9, -1, nan])
 def test_a_length_is_not_accepted_as_alpha_n(alpha_n):
     timber = clear_wood_class("D40")
     with pytest.raises(ValueError, match="alpha_n"):
-        compression_perpendicular(timber, design_values(timber, "long", 2), alpha_n)
+        compression_perpendicular(design_values(timber, "long", 2), alpha_n)
 
 
 @pytest.mark.parametrize("angle", [-1, 91, nan])

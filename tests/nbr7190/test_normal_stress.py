@@ -91,6 +91,7 @@ def test_theoretical_span():
     assert theoretical_span(4200, 4000, 80) == 4080
     assert theoretical_span(4200, 4000, 400) == 4100
     assert theoretical_span(4050, 4000, 400) == 4050
+    assert theoretical_span(4000, 4000, 400) == 4000
 
 
 @pytest.mark.parametrize("arguments", [(4000, 4200, 200), (0, 4000, 200), (4200, 0, 200)])
@@ -99,6 +100,12 @@ def test_invalid_spans_are_rejected(arguments):
         theoretical_span(*arguments)
     with pytest.raises(ValueError, match="height"):
         theoretical_span(4200, 4000, 0)
+
+
+@pytest.mark.parametrize("k_m", [0.07, 0, -0.7, 7, nan])
+def test_only_the_factors_of_the_standard_are_accepted(k_m):
+    with pytest.raises(ValueError, match="k_m"):
+        bending(1, 1, 10, k_m)
 
 
 @pytest.mark.parametrize("bad", [-1, nan])
@@ -122,7 +129,6 @@ def test_invalid_strengths_are_rejected(bad):
         lambda: tension(1, bad),
         lambda: compression(1, bad),
         lambda: bending(1, 1, bad, 0.7),
-        lambda: bending(1, 1, 10, bad),
         lambda: bending_and_tension(1, 1, 1, bad, 10, 0.7),
         lambda: bending_and_compression(1, 1, 1, bad, 10, 0.7),
     ]

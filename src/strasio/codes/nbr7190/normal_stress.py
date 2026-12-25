@@ -50,7 +50,9 @@ def compression(sigma_c: float, fc_d: float) -> float:
 
 def bending(sigma_x: float, sigma_y: float, fm_d: float, k_m: float) -> tuple[float, float]:
     """Both equations of uniaxial or biaxial bending. NBR 7190-1:2022, 6.3.4 and 6.3.5."""
-    _check(sigma_x, sigma_y, fm_d=fm_d, k_m=k_m)
+    _check(sigma_x, sigma_y, fm_d=fm_d)
+    if k_m not in (0.7, 1.0):
+        raise ValueError(f"k_m must be 0.7 or 1.0, from bending_reduction, got {k_m}")
     x, y = sigma_x / fm_d, sigma_y / fm_d
     return x + k_m * y, k_m * x + y
 

@@ -46,6 +46,8 @@ def kmod(
 class DesignValues:
     """Design strengths and effective stiffness for one combination, MPa."""
 
+    timber: Timber
+    """Timber the values belong to."""
     kmod: float
     fm_d: float
     """Bending."""
@@ -68,6 +70,7 @@ def design_values(
     """
     factor = kmod(duration, moisture)
     return DesignValues(
+        timber=timber,
         kmod=factor,
         fm_d=factor * timber.fm_k / GAMMA_NORMAL,
         ft0_d=factor * timber.ft0_k / GAMMA_NORMAL,
