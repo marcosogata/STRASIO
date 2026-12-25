@@ -1,0 +1,345 @@
+# Validation examples for v0.1. Worked calculations: docs/validacao/v0.1.md
+# Units: N, mm, MPa. Exceptions: forces in example 4 and q (kN/m), M (kN.m) and V (kN)
+# expected in examples 8 and 9 are in kN and m; minimum area in example 16 is in cm2.
+
+[example_01]
+title = "Design strengths, C24"
+clauses = ["5.8.4", "5.8.5", "5.8.7"]
+
+[example_01.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "permanent"
+
+[example_01.expected]
+kmod = 0.54
+fm_d = 9.25714
+ft0_d = 5.4
+fc0_d = 8.1
+fv0_d = 1.2
+E0_ef = 5940.0
+
+[example_02]
+title = "Design strengths, native D40 (Table 2)"
+clauses = ["5.8.4", "6.2.2", "6.2.3", "6.3.3"]
+
+[example_02.input]
+strength_class = "D40"
+table = 2
+moisture_class = 3
+load_duration = "long"
+
+[example_02.expected]
+kmod = 0.56
+fc0_d = 16.0
+ft0_d = 16.0
+fm_d = 16.0
+fv0_d = 1.86667
+ft90_d = 0.96
+fc90_d = 4.0
+E0_05 = 10150.0
+
+[example_03]
+title = "Moisture correction to 12 %"
+clauses = ["5.6.1", "6.2.6"]
+
+[example_03.input]
+moisture = 18
+fc_med = 38.0
+E = 13000.0
+
+[example_03.expected]
+fc_med_12 = 44.84
+E_12 = 14560.0
+fc_k_12 = 31.388
+
+[example_04]
+title = "Action combinations, NBR 8681:2025"
+clauses = ["5.1.3", "5.1.4", "5.1.5"]
+
+[example_04.input]
+N_timber = 2.0
+N_construction = 3.0
+N_roof_live = 6.0
+N_wind = -15.0
+
+[example_04.expected]
+Sd_G = 7.1
+Sd_GQ = 16.1
+Sd_GW = -16.0
+Sd_G_grouped = 6.75
+rare_Q = 11.0
+rare_W = -10.0
+quasi_permanent = 8.6
+
+[example_05]
+title = "Tension with holes"
+clauses = ["6.3.2", "9.3"]
+
+[example_05.input]
+strength_class = "C24"
+moisture_class = 3
+load_duration = "long"
+b = 60
+h = 160
+holes = 2
+hole_diameter = 13
+N_d = 20000.0
+L0 = 1500
+
+[example_05.expected]
+A_net = 8040.0
+sigma = 2.48756
+ft0_d = 5.6
+ratio = 0.444208
+L0_max = 3000.0
+
+[example_06]
+title = "Compression at an angle to the grain"
+clauses = ["6.2.8"]
+
+[example_06.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "long"
+angle = 20
+
+[example_06.expected]
+kmod = 0.63
+fc0_d = 9.45
+fc90_expr = 2.3625
+fc90_table = 1.125
+fc90_d = 1.125
+fc_alpha_d = 5.0653
+
+[example_07]
+title = "Bearing perpendicular to the grain"
+clauses = ["6.2.4", "6.3.3"]
+
+[example_07.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "long"
+N_d = 12000.0
+bearing_length = 120
+bearing_width = 100
+
+[example_07.expected]
+alpha_n = 1.06
+fc90_expr = 2.50425
+fc90_table = 1.125
+sigma = 1.0
+ratio = 0.888889
+
+[example_08]
+title = "Simply supported beam, all checks"
+clauses = ["6.3.4", "6.4.2", "6.5.6", "8.1", "8.2"]
+
+[example_08.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "permanent"
+b = 150
+h = 400
+L = 5000
+dead_load_kg_per_m = 500
+g = 9.81
+gamma_g = 1.35
+
+[example_08.expected]
+q_k = 5.15221
+q_d = 6.95549
+M_d = 21.7359
+V_d = 17.3887
+sigma_m = 5.43397
+fm_d = 9.25714
+ratio_bending = 0.587003
+tau = 0.434718
+fv0_d = 1.2
+ratio_shear = 0.362265
+beta_M = 11.1003
+L1_over_b = 33.3333
+L1_over_b_max = 57.8062
+w_bending = 4.76464
+w_shear = 0.460019
+w_inst = 5.22466
+w_inst_lim = 10.0
+w_fin = 9.40438
+w_fin_lim = 16.6667
+
+[example_09]
+title = "Reduced shear and notched beam"
+clauses = ["6.4.3", "6.4.4"]
+
+[example_09.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "long"
+b = 80
+h = 200
+h1 = 160
+L = 3000
+P_d = 10000.0
+z = 300
+
+[example_09.expected]
+V_d = 9.0
+V_red = 6.75
+tau_red = 0.632812
+ratio_red = 0.452009
+fv0_d = 1.4
+tau_notch = 1.31836
+ratio_notch = 0.941685
+
+[example_10]
+title = "Biaxial bending"
+clauses = ["6.3.5"]
+
+[example_10.input]
+strength_class = "C24"
+moisture_class = 3
+load_duration = "short"
+b = 80
+h = 160
+Mx_d = 2.2e+06
+My_d = 600000.0
+
+[example_10.expected]
+fm_d = 12.3429
+sigma_x = 6.44531
+sigma_y = 3.51562
+ratio_1 = 0.721571
+ratio_2 = 0.650363
+
+[example_11]
+title = "Column in compression"
+clauses = ["6.3.3", "6.5.3", "6.5.4", "6.5.5"]
+
+[example_11.input]
+strength_class = "C24"
+moisture_class = 1
+load_duration = "long"
+b = 150
+h = 150
+L0 = 3000
+N_d = 60000.0
+
+[example_11.expected]
+fc0_d = 10.5
+slenderness = 69.282
+slenderness_rel = 1.1748
+k_x = 1.27756
+kc = 0.561938
+sigma = 2.66667
+ratio_strength = 0.253968
+ratio_stability = 0.451951
+
+[example_12]
+title = "Biaxial bending and compression, fails in stability"
+clauses = ["6.3.7", "6.5.5"]
+
+[example_12.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "medium"
+b = 100
+h = 200
+L0x = 3000
+L0y = 3000
+N_d = 40000.0
+Mx_d = 3e+06
+My_d = 500000.0
+
+[example_12.expected]
+fc0_d = 10.8
+fm_d = 12.3429
+sigma_N = 2.0
+sigma_x = 4.5
+sigma_y = 1.5
+strength_1 = 0.483946
+strength_2 = 0.41103
+slenderness_rel_x = 0.881101
+slenderness_rel_y = 1.7622
+kcx = 0.774355
+kcy = 0.284566
+stability_x = 0.6888
+stability_y = 1.0275
+
+[example_13]
+title = "Biaxial bending and tension"
+clauses = ["6.3.6"]
+
+[example_13.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "long"
+b = 60
+h = 160
+N_d = 25000.0
+Mx_d = 900000.0
+My_d = 200000.0
+
+[example_13.expected]
+ft0_d = 6.3
+fm_d = 10.8
+sigma_N = 2.60417
+sigma_x = 3.51562
+sigma_y = 2.08333
+ratio_1 = 0.873911
+ratio_2 = 0.834126
+
+[example_14]
+title = "Tapered round log"
+clauses = ["6.2.7", "9.7"]
+
+[example_14.input]
+strength_class = "D30"
+moisture_class = 2
+load_duration = "long"
+d_min = 180
+d_max = 240
+M_d = 4e+06
+
+[example_14.expected]
+d_eq = 200.0
+W = 785398.2
+sigma = 5.09296
+fm_d = 13.5
+ratio = 0.377256
+d_eq_uncapped = 233.333
+d_eq_capped = 225.0
+
+[example_15]
+title = "Torsion of a rectangular section"
+clauses = ["6.4.5"]
+
+[example_15.input]
+strength_class = "C24"
+moisture_class = 2
+load_duration = "long"
+b = 100
+h = 200
+T_d = 600000.0
+
+[example_15.expected]
+coefficient = 0.245878
+tau = 1.22012
+fv0_d = 1.4
+ratio = 0.871511
+
+[example_16]
+title = "Slenderness and minimum dimensions"
+clauses = ["6.5.3", "9.2.1", "9.3"]
+
+[example_16.input]
+b = 60
+h = 160
+L0 = 2500
+b_small = 40
+h_small = 120
+
+[example_16.expected]
+slenderness = 144.338
+L0_max_compression = 2400.0
+L0_max_tension = 3000.0
+area = 48.0

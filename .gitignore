@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Technical standards are copyrighted and must never be committed
+*.pdf
