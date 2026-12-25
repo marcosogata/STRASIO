@@ -88,6 +88,8 @@ def test_shear_strength_from_compression_only_when_unknown():
     unknown = design_values(replace(softwood, fv_k=None), "long", 1)
     assert unknown.fv_d == pytest.approx(0.12 * 0.7 * 21 / 1.4)
     assert design_values(softwood, "long", 1).fv_d == pytest.approx(0.7 * 4 / 1.8)
+    by_name = replace(softwood, fv_k=None, wood_type="softwood")
+    assert design_values(by_name, "long", 1).fv_d == unknown.fv_d
     hardwood = replace(clear_wood_class("D40"), fv_k=None)
     assert design_values(hardwood, "long", 1).fv_d == pytest.approx(0.10 * 0.7 * 40 / 1.4)
 

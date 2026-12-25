@@ -89,6 +89,29 @@ def test_each_axis_uses_its_own_slenderness_and_bending():
     assert slender_x[1] == pytest.approx(2 / (kc_y * fc) + 0.7 * 3 / fm + 1 / fm)
 
 
+def test_one_slender_axis_is_enough_to_require_the_check():
+    values = design_values(structural_class("C24"), "permanent", 2)
+    about_x = column_stability(8, 0, 0, values, 100, 15, 0.7)
+    about_y = column_stability(8, 0, 0, values, 15, 100, 0.7)
+    assert about_x is not None and about_y is not None
+    assert max(about_x) == about_x[0] > 1
+    assert about_y == pytest.approx(about_x[::-1])
+
+
+def test_round_column_adds_both_moments_in_full():
+    values = design_values(structural_class("C24"), "long", 1)
+    kc = buckling_factor(relative_slenderness(60, values.timber))
+    expected = 1 / (kc * values.fc0_d) + 6 / values.fm_d + 6 / values.fm_d
+    assert column_stability(1, 6, 6, values, 60, 60, 1.0) == pytest.approx([expected] * 2)
+
+
+@pytest.mark.parametrize("arguments", [(nan, 0, 0), (-1, 0, 0), (1, nan, 0), (1, 0, -1)])
+def test_stocky_column_still_validates_its_input(arguments):
+    values = design_values(structural_class("C24"), "long", 1)
+    with pytest.raises(ValueError, match="absolute"):
+        column_stability(*arguments, values, 10, 10, 0.7)
+
+
 def test_table_7():
     assert MAX_SLENDERNESS == 140
     assert {end.name: end.value for end in EndConditions} == {
@@ -128,9 +151,26 @@ def test_slender_beam_uses_the_stress_condition():
     assert lateral_stability(1.2 * allowed, span, b, h, values) == pytest.approx(1.2)
 
 
-def test_flat_beam_is_not_covered():
+def test_the_length_condition_decides_only_when_it_is_met():
+    values = design_values(structural_class("C24"), "long", 1)
+    limit = 100 * values.E_ef / (lateral_factor(100, 300) * values.fm_d)
+    low_stress = 0.5 * values.fm_d
+    just_inside = lateral_stability(low_stress, 0.999 * limit, 100, 300, values)
+    just_outside = lateral_stability(low_stress, 1.001 * limit, 100, 300, values)
+    assert just_inside == pytest.approx(0.999)
+    assert just_outside == pytest.approx(0.5 * 1.001)
+
+
+@pytest.mark.parametrize("h", [100, 199])
+def test_flat_beam_is_not_covered(h):
     with pytest.raises(ValueError, match="6.5.6 does not cover"):
-        lateral_factor(200, 100)
+        lateral_factor(200, h)
+
+
+def test_zero_width_is_rejected():
+    values = design_values(structural_class("C24"), "long", 1)
+    with pytest.raises(ValueError, match="b must be"):
+        lateral_stability(1, 5000, 0, 200, values)
 
 
 @pytest.mark.parametrize("bad", [-1, nan, inf])

@@ -49,6 +49,7 @@ class Timber(Material):
 
     def __post_init__(self) -> None:
         super().__post_init__()
+        object.__setattr__(self, "wood_type", WoodType(self.wood_type))
         names = ["fm_k", "ft0_k", "fc0_k", "E_05", "E_90", "density_k"]
         optional = ("fv_k", "ft90_k", "fc90_k")
         names += [name for name in optional if getattr(self, name) is not None]

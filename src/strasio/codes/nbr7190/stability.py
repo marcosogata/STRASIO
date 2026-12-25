@@ -12,7 +12,10 @@ MAX_SLENDERNESS = 140
 """For members in compression. NBR 7190-1:2022, 6.5.3."""
 
 BETA_C_SOLID = 0.2
-"""Straightness factor of sawn and round timber. NBR 7190-1:2022, 6.5.5."""
+"""Straightness factor of sawn and round timber. NBR 7190-1:2022, 6.5.5.
+
+Valid for members whose bow at midspan is at most L/300 (6.5.2).
+"""
 
 _NEGLIGIBLE_SLENDERNESS = 0.3
 
@@ -69,12 +72,17 @@ def column_stability(
     second about y. Returns None when both relative slendernesses are up to 0.3,
     because then the section checks of 6.3.3 and 6.3.7 are enough. Those checks
     are always required too, and so is the limit of ``MAX_SLENDERNESS``.
+
+    ``sigma_x`` and ``sigma_y`` must include the first-order moments from
+    eccentric axial forces and from any initial curvature beyond the limit of
+    ``BETA_C_SOLID``.
     """
+    about_x, about_y = bending(sigma_x, sigma_y, values.fm_d, k_m)
+    compression(sigma_c, values.fc0_d)  # validates sigma_c even when nothing is returned
     relative_x = relative_slenderness(slenderness_x, values.timber)
     relative_y = relative_slenderness(slenderness_y, values.timber)
     if max(relative_x, relative_y) <= _NEGLIGIBLE_SLENDERNESS:
         return None
-    about_x, about_y = bending(sigma_x, sigma_y, values.fm_d, k_m)
     return (
         compression(sigma_c, buckling_factor(relative_x) * values.fc0_d) + about_x,
         compression(sigma_c, buckling_factor(relative_y) * values.fc0_d) + about_y,
@@ -99,8 +107,12 @@ def lateral_stability(
 ) -> float:
     """Ratio of the condition that waives a detailed lateral stability check.
 
-    NBR 7190-1:2022, 6.5.6. A ratio up to 1.0 meets the clause. Above 1.0, the
-    clause asks for a validated theory, so the beam is not proven safe.
+    NBR 7190-1:2022, 6.5.6, for solid rectangular sections in bending about one
+    axis. Other sections need an individual study (6.5.7).
+
+    A ratio up to 1.0 meets the clause only if the beam also passes the bending
+    check of 6.3.4, which this function does not repeat. Above 1.0, the clause
+    asks for a validated theory, so the beam is not proven safe.
 
     ``unbraced_length`` is the distance L1 between points of the compressed edge
     that cannot move sideways. The sections at the supports must not rotate
@@ -113,7 +125,7 @@ def lateral_stability(
     require_positive(unbraced_length=unbraced_length)
     if not (isfinite(sigma_m) and sigma_m >= 0):
         raise ValueError(f"sigma_m must be zero or a positive number, got {sigma_m}")
-    demand = unbraced_length / b * lateral_factor(b, h)
+    demand = lateral_factor(b, h) * unbraced_length / b
     by_length = demand * values.fm_d / values.E_ef
     if by_length <= 1:
         return by_length
