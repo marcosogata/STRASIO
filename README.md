@@ -42,6 +42,8 @@ for check in report.checks:
 print("Not checked:", *report.not_checked, sep="\n- ")
 ```
 
+The beam can also be a cantilever, fixed at both ends, or fixed at one end and simply supported at the other: pass `supports=Supports.CANTILEVER`, `FIXED_FIXED` or `FIXED_PINNED`, from `strasio.core`. For a cantilever, also pass `free_end_braced=True` if the free end cannot rotate about the beam axis. Otherwise lateral stability is not checked, and `report.not_checked` says so: read it together with `report.passes`.
+
 Other members, such as columns and truss bars, are checked from the forces that each action causes in one section. STRASIO builds the combinations:
 
 ```python

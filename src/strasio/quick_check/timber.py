@@ -2,7 +2,7 @@
 
 - ``check_forces``: any member, from the design forces of one combination.
 - ``check_actions``: any member, from the characteristic forces of each action.
-- ``check_beam``: a simply supported beam, from its characteristic loads.
+- ``check_beam``: a single-span beam or cantilever, from its characteristic loads.
 
 Units: N, mm and MPa. A load of 1 kN/m equals 1 N/mm.
 """
@@ -27,6 +27,7 @@ from strasio.codes.nbr8681 import (
 )
 from strasio.core import beam as beam_theory
 from strasio.core._validation import require_positive
+from strasio.core.beam import Supports
 from strasio.core.duration import LoadDuration
 from strasio.core.member import Member
 from strasio.core.report import Check, Report
@@ -48,6 +49,9 @@ _COMPRESSION_OUT = (
 )
 _BEARING = "bearing on the supports"
 _SUPPORT_ROTATION = "rotation of the beam prevented at the supports (6.5.6)"
+_FREE_END = "lateral stability, because the free end may rotate about the beam axis (6.5.6)"
+_FIXED_END = "connection at the fixed end, which must resist the moment without rotating"
+_PROPPED_BEARING = "larger reaction at the simple support if the fixed end rotates"
 
 _MOMENTS = ("Mx", "My")
 
@@ -190,33 +194,50 @@ def check_beam(
     loads: Mapping[PermanentAction | VariableAction, float],
     moisture: MoistureClass | int,
     *,
+    supports: Supports = Supports.PINNED_PINNED,
+    free_end_braced: bool = False,
     include_self_weight: bool = True,
     grouped_permanent: bool = False,
     unbraced_length: float | None = None,
     unbraced_length_uplift: float | None = None,
     bearing_length: float | None = None,
     camber: float = 0,
-    limits: deflection.DeflectionLimits = deflection.SPAN_LIMITS,
+    limits: deflection.DeflectionLimits | None = None,
     brittle_finishes: bool = False,
     secondary: bool = False,
 ) -> Report:
-    """Check a simply supported beam under uniform loads that bend it about x.
+    """Check a beam of one span under uniform loads that bend it about x.
 
     ``loads`` holds the characteristic value of each action, N/mm, positive
     downwards. The length of the member is the design span (6.3.4).
 
-    ``unbraced_length`` is the distance between lateral supports of the top
-    edge, which downward loads compress. Uplift compresses the bottom edge, and
-    ``unbraced_length_uplift`` is the distance between its lateral supports.
-    Both are the whole span by default.
+    ``supports`` gives the end conditions. A fixed end is taken as perfectly
+    rigid, which timber connections seldom are. If it rotates, the deflection
+    grows, and in beams with two supports the moment in the span and the reaction
+    of the simple support grow too.
 
-    ``bearing_length`` is the length of the supports along the grain, and adds
-    the check of compression perpendicular to the grain. ``brittle_finishes``
+    ``unbraced_length`` is the distance between lateral supports of the edge
+    that downward loads compress: the top edge of a simply supported beam and
+    the bottom edge of a cantilever. ``unbraced_length_uplift`` is the same for
+    the opposite edge, which uplift compresses. Both are the whole span by
+    default. Any load compresses part of both edges of the other beams with a
+    fixed end, so the longer of the two distances is used there.
+
+    6.5.6 requires that the ends cannot rotate about the beam axis. In a
+    cantilever, ``free_end_braced`` tells that this holds for the free end too.
+    Otherwise lateral stability is reported as not checked (INT-19).
+
+    ``bearing_length`` is the length of the simple supports along the grain, and
+    adds the check of compression perpendicular to the grain. ``limits`` are by
+    default the strictest of Table 21 for the type of beam; beams with one or
+    two fixed ends use those of continuous beams (INT-18). ``brittle_finishes``
     adds the limit for beams connected to brittle materials.
 
     Each check in the report belongs to the combination that is worst for it.
     """
     _timber_of(beam)
+    if not isinstance(supports, Supports):
+        raise TypeError(f"supports must be a member of Supports, got {supports!r}")
     loads = dict(loads)
     permanent, variable = _split_actions(loads)
     for action, value in loads.items():
@@ -230,7 +251,14 @@ def check_beam(
             )
         loads[SELF_WEIGHT] = beam_theory.self_weight(beam)
         permanent.append(SELF_WEIGHT)
+    cantilever = supports is Supports.CANTILEVER
+    if free_end_braced and not cantilever:
+        raise ValueError("free_end_braced only applies to cantilevers")
+    if limits is None:
+        limits = deflection.CANTILEVER_LIMITS if cantilever else deflection.SPAN_LIMITS
     if bearing_length is not None:
+        if not supports.has_simple_support:
+            raise ValueError(f"bearing_length does not apply to a beam {supports.value}")
         require_positive(bearing_length=bearing_length)
         if bearing_length > beam.length / 2:
             raise ValueError(f"bearing_length ({bearing_length}) is greater than half the span")
@@ -239,6 +267,8 @@ def check_beam(
     if unbraced_length_uplift is None:
         unbraced_length_uplift = beam.length
     require_positive(unbraced_length=unbraced_length, unbraced_length_uplift=unbraced_length_uplift)
+    if supports in (Supports.FIXED_FIXED, Supports.FIXED_PINNED):
+        unbraced_length = unbraced_length_uplift = max(unbraced_length, unbraced_length_uplift)
     if not any(loads.values()):
         raise ValueError("at least one load different from zero is required")
 
@@ -251,8 +281,8 @@ def check_beam(
         if load == 0:
             continue
         forces = Forces(
-            Mx=beam_theory.max_moment(load, beam.length),
-            Vy=beam_theory.max_shear(load, beam.length),
+            Mx=beam_theory.max_moment(load, beam.length, supports),
+            Vy=beam_theory.max_shear(load, beam.length, supports),
         )
         checks, omissions = _ultimate_checks(
             beam,
@@ -263,19 +293,36 @@ def check_beam(
             unbraced_length if load > 0 else unbraced_length_uplift,
             secondary,
         )
-        if load < 0:
+        if cantilever and not free_end_braced and "lateral stability" in {c.name for c in checks}:
+            checks = [check for check in checks if check.name != "lateral stability"]
+            omissions = [_FREE_END if item == _SUPPORT_ROTATION else item for item in omissions]
+        if load < 0 and supports.has_simple_support:
             omissions.append("anchorage of the supports against uplift")
         if bearing_length is not None and load > 0:
-            checks.append(_bearing_check(beam, forces.Vy, bearing_length, combination, moisture))
+            reaction = beam_theory.simple_support_reaction(load, beam, supports)
+            checks.append(_bearing_check(beam, reaction, bearing_length, combination, moisture))
         _keep_worst(worst, checks, combination)
         left_out.update(dict.fromkeys(omissions))
     if not worst:
         raise ValueError("the loads cancel out in every ultimate combination")
 
     _keep_deflections(
-        worst, beam, by_name, permanent, variable, moisture, limits, camber, brittle_finishes
+        worst,
+        beam,
+        supports,
+        by_name,
+        permanent,
+        variable,
+        moisture,
+        limits,
+        camber,
+        brittle_finishes,
     )
-    if "bearing" not in worst:
+    if supports.has_fixed_end:
+        left_out[_FIXED_END] = None
+        if "bearing" in worst:
+            left_out[_PROPPED_BEARING] = None
+    if supports.has_simple_support and "bearing" not in worst:
         left_out[_BEARING] = None
     if variable and not brittle_finishes:
         left_out["deflection limit for beams connected to brittle finishes (8.2)"] = None
@@ -532,6 +579,7 @@ def _with_combination(check: Check, combination: Combination) -> Check:
 def _keep_deflections(
     worst: dict[str, Check],
     beam: Member,
+    supports: Supports,
     loads: Mapping[str, float],
     permanent: list[PermanentAction],
     variable: list[VariableAction],
@@ -545,7 +593,7 @@ def _keep_deflections(
     if not (isfinite(camber) and camber >= 0):
         raise ValueError(f"camber must be zero or a positive number, got {camber}")
     if camber > 0:
-        permanent_deflection = beam_theory.max_deflection(permanent_load, beam)
+        permanent_deflection = beam_theory.max_deflection(permanent_load, beam, supports)
         largest = deflection.max_camber(permanent_deflection) if permanent_deflection > 0 else 0
         if camber > largest:
             raise ValueError(f"camber ({camber}) must not be greater than {largest:.2f} mm (8.2)")
@@ -555,16 +603,18 @@ def _keep_deflections(
         _keep_worst(worst, [check], combination)
 
     for combination in service_rare(permanent, variable):
-        instantaneous = beam_theory.max_deflection(combination.effect(loads), beam)
+        instantaneous = beam_theory.max_deflection(combination.effect(loads), beam, supports)
         compare("instantaneous deflection", instantaneous, span / limits.instantaneous, combination)
         if brittle_finishes and variable:
             only_variable = {**loads, **{action.name: 0 for action in permanent}}
-            partial = beam_theory.max_deflection(combination.effect(only_variable), beam)
-            limit = deflection.brittle_finishes_limit(span)
+            partial = beam_theory.max_deflection(combination.effect(only_variable), beam, supports)
+            limit = deflection.brittle_finishes_limit(
+                span, cantilever=supports is Supports.CANTILEVER
+            )
             compare("deflection from variable actions", partial, limit, combination)
 
     for combination in service_quasi_permanent(permanent, variable):
-        elastic = beam_theory.max_deflection(combination.effect(loads), beam)
+        elastic = beam_theory.max_deflection(combination.effect(loads), beam, supports)
         final = deflection.final_deflection(elastic, moisture)
         compare("final deflection", final, span / limits.final, combination)
         compare("net final deflection", final - camber, span / limits.net_final, combination)

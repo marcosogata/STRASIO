@@ -23,8 +23,10 @@ Trechos da norma que estão incompletos, vagos ou em conflito, e como o STRASIO 
 | INT-15 | 6.5.6 | A verificação de estabilidade lateral não cobre a flexão em torno do eixo fraco, como em uma tábua deitada (h < b) | Dispensar, porque a viga não tomba nesse caso |
 | INT-16 | 6.4.3 | A distância z da redução da cortante vai do apoio até a carga ou até a seção verificada? | Até cada carga, que é a leitura mais segura |
 | INT-17 | 6.5.5 e 6.5.2 | A curvatura inicial da barra aparece entre as causas de momento. A curvatura tolerada, de até L/300, precisa entrar como momento extra? | Não, porque o coeficiente β_c já a considera (exemplo 11). Ver a nota abaixo |
+| INT-18 | 8.2, Tabela 21 | A tabela dá limites de flecha para vigas biapoiadas ou contínuas e para balanços, mas não para vigas de um vão com engaste | Usar os das vigas contínuas quando um dos lados, ou os dois, são engastados |
+| INT-19 | 6.5.6 | A verificação exige que as duas extremidades da viga não girem em torno do eixo longitudinal. E a ponta livre de um balanço? | O usuário informa se a ponta livre está travada. Se não estiver, a estabilidade lateral aparece como não verificada |
 
-Aprovadas em 25/12/2026. As INT-11 e INT-12 surgiram ao resolver os [exemplos de validação](../validacao/v0.1.md), e as INT-13 a INT-17, ao programar a v0.1.
+Aprovadas em 25/12/2026. As INT-11 e INT-12 surgiram ao resolver os [exemplos de validação](../validacao/v0.1.md), as INT-13 a INT-17, ao programar a v0.1, e as INT-18 e INT-19, ao programar os vínculos da viga na v0.2.
 
 ## Nota sobre a INT-17
 

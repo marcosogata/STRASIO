@@ -51,7 +51,10 @@ class DeflectionLimits:
 
 
 SPAN_LIMITS = DeflectionLimits()
-"""Simply supported and continuous beams, strictest values of Table 21."""
+"""Simply supported and continuous beams, strictest values of Table 21.
+
+Also used for a single span with one or two fixed ends (INT-18).
+"""
 
 CANTILEVER_LIMITS = DeflectionLimits(instantaneous=250, final=150, net_final=175)
 """Cantilevers, strictest values of Table 21."""
