@@ -59,6 +59,8 @@ class Check:
     """Unit of demand and capacity."""
     combination: str = ""
     """Combination of actions that gives this result, if there are several."""
+    factors: tuple[tuple[str, float], ...] = ()
+    """The same combination as pairs of action name and factor."""
     steps: tuple[Step, ...] = ()
     """Calculation, from the given values to the ratio, which is the last step."""
 

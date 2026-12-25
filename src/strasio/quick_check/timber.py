@@ -599,7 +599,7 @@ def _keep_worst(worst: _Worst, checks: list[Check], context: Context) -> None:
 def _with_combination(check: Check, combination: Combination) -> Check:
     if check.clause.endswith("9.2.1"):
         return check  # does not depend on the loads
-    return replace(check, combination=str(combination))
+    return replace(check, combination=str(combination), factors=combination.factors)
 
 
 def _with_steps(checks: Iterable[tuple[Check, Context]]) -> tuple[Check, ...]:
