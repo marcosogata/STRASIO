@@ -74,8 +74,9 @@ def column_stability(
     are always required too, and so is the limit of ``MAX_SLENDERNESS``.
 
     ``sigma_x`` and ``sigma_y`` must include the first-order moments from
-    lateral loads, eccentric axial forces, initial curvature and imposed
-    deformations. The function does not add any of them (INT-17).
+    lateral loads, eccentric axial forces, design curvature and imposed
+    deformations. The function does not add any of them. An accidental bow up to
+    L/300 needs no moment, because ``BETA_C_SOLID`` covers it (INT-17).
     """
     about_x, about_y = bending(sigma_x, sigma_y, values.fm_d, k_m)
     compression(sigma_c, values.fc0_d)  # validates sigma_c even when nothing is returned

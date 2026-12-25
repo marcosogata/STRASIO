@@ -224,7 +224,6 @@ def test_what_is_left_out_is_reported():
     assert any("two directions" in item for item in report.not_checked)
     plank = Member(section=RectangularSection(300, 50), material=timber, length=2000)
     report = check_forces(plank, Forces(Mx=1e5), "long", 1)
-    assert any("weak axis" in item for item in report.not_checked)
     for item in ("connections", "grain", "notches", "fire"):
         assert any(item in left_out for left_out in report.not_checked)
 
@@ -442,10 +441,10 @@ def test_a_beam_reports_everything_it_leaves_out(beam):
 
 def test_given_forces_report_everything_they_leave_out(beam):
     column = check_forces(beam, Forces(N=-1e3), "long", 1)
-    for item in ("eccentricity", "bearing", "deflections"):
+    for item in ("eccentricity", "bow above L/300", "bearing", "deflections"):
         assert any(item in left_out for left_out in column.not_checked), item
     tie = check_forces(beam, Forces(N=1e3), "long", 1)
-    assert not any("eccentricity" in item for item in tie.not_checked)
+    assert not any("eccentricity" in item or "bow" in item for item in tie.not_checked)
     bent = check_forces(beam, Forces(Mx=1e5), "long", 1)
     assert any("rotation" in item for item in bent.not_checked)
 
@@ -494,14 +493,26 @@ def test_slender_square_member_keeps_the_worst_plane(moments):
     assert both["lateral stability"].ratio == pytest.approx(worst["lateral stability"].ratio)
 
 
-@pytest.mark.parametrize(
-    ("section", "item"),
-    [(RectangularSection(200, 80), "weak axis"), (CircularSection(200), "6.5.7")],
-)
-def test_uplift_does_not_hide_the_other_omissions(section, item):
-    member = Member(section=section, material=structural_class("C24"), length=3000)
-    report = check_beam(member, {WIND: -2.0}, 1, include_self_weight=False)
-    assert any(item in left_out for left_out in report.not_checked)
+def test_bending_about_the_weak_axis_needs_no_lateral_stability_check():
+    plank = Member(
+        section=RectangularSection(300, 50), material=structural_class("C24"), length=2000
+    )
+    for report in (
+        check_forces(plank, Forces(Mx=1e5), "long", 1),
+        check_beam(plank, {DEAD: 0.2}, 1),
+    ):
+        assert "lateral stability" not in {check.name for check in report.checks}
+        assert not any("6.5.6" in item for item in report.not_checked)
+    # About the strong axis the same plank still needs the check, alone or not.
+    for forces in (Forces(My=1e5), Forces(Mx=1e5, My=1e5)):
+        checks = check_forces(plank, forces, "long", 1).checks
+        assert "lateral stability" in {check.name for check in checks}
+
+
+def test_uplift_does_not_hide_the_other_omissions():
+    log = Member(section=CircularSection(200), material=structural_class("C24"), length=3000)
+    report = check_beam(log, {WIND: -2.0}, 1, include_self_weight=False)
+    assert any("6.5.7" in left_out for left_out in report.not_checked)
     assert any("uplift" in left_out for left_out in report.not_checked)
 
 
