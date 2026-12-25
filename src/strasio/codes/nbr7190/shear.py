@@ -21,7 +21,7 @@ def shear_reduction(z: float, height: float) -> float:
     """Factor that reduces the shear force of a load close to a support.
 
     NBR 7190-1:2022, 6.4.3. ``z`` goes from the theoretical support point to the
-    load. Only for loads that press the beam against the support, such as loads
+    load (INT-16). Only for loads that press the beam against the support, such as loads
     on the top face, and never for a notched section (INT-12).
     """
     _require_absolute(z=z)

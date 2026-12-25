@@ -23,9 +23,11 @@ Aprovadas em 25/12/2026. As duas últimas surgiram ao resolver os [exemplos de v
 
 ## Aguardando decisão
 
-Surgiram ao programar as resistências inclinadas às fibras.
+Surgiram ao programar a v0.1. Até a decisão, o código segue o lado seguro ou informa que não verificou.
 
 | Código | Item | Dúvida | Proposta |
 | --- | --- | --- | --- |
 | INT-13 | 6.2.3 e Tabela 3 | A tração perpendicular às fibras tem dois valores: 0,06 · f_t0,d e o da tabela. Na C24, o primeiro é cerca de duas vezes o segundo | Usar o menor, como na INT-01 |
 | INT-14 | 6.3.4 a 6.3.7 e 6.2.8 | Na flexão com fibras inclinadas, a norma manda reduzir f_m,d, mas não diz qual resistência perpendicular usar | Usar a de tração, que é a menor |
+| INT-15 | 6.5.6 | A verificação de estabilidade lateral não cobre a flexão em torno do eixo fraco, como em uma tábua deitada (h < b) | Dispensar, porque a viga não tomba nesse caso. Por enquanto o programa informa que não verificou |
+| INT-16 | 6.4.3 | A distância z da redução da cortante vai do apoio até a carga ou até a seção verificada? | Até cada carga, que é a leitura mais segura |
