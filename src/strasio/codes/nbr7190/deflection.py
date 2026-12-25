@@ -60,6 +60,13 @@ CANTILEVER_LIMITS = DeflectionLimits(instantaneous=250, final=150, net_final=175
 """Cantilevers, strictest values of Table 21."""
 
 
+LOOSE_SPAN_LIMITS = DeflectionLimits(instantaneous=300, final=150, net_final=250)
+"""Loosest values of Table 21 for the beams of ``SPAN_LIMITS``."""
+
+LOOSE_CANTILEVER_LIMITS = DeflectionLimits(instantaneous=150, final=75, net_final=125)
+"""Loosest values of Table 21 for cantilevers."""
+
+
 def brittle_finishes_limit(span: float, *, cantilever: bool = False) -> float:
     """Largest deflection from variable actions alone, mm. NBR 7190-1:2022, 8.2.
 

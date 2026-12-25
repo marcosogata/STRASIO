@@ -8,7 +8,7 @@ Units: N, mm and MPa. A load of 1 kN/m equals 1 N/mm.
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from math import isfinite
 
 from strasio.codes.nbr7190 import deflection, detailing, normal_stress, shear, stability
@@ -32,6 +32,7 @@ from strasio.core.duration import LoadDuration
 from strasio.core.member import Member
 from strasio.core.report import Check, Report
 from strasio.core.section import RectangularSection
+from strasio.quick_check._steps import BeamContext, Context, steps_of
 
 SELF_WEIGHT = PermanentAction("self-weight", PermanentType.TIMBER_PRECAST_OR_INDUSTRIALISED)
 
@@ -54,6 +55,9 @@ _FIXED_END = "connection at the fixed end, which must resist the moment without 
 _PROPPED_BEARING = "larger reaction at the simple support if the fixed end rotates"
 
 _MOMENTS = ("Mx", "My")
+
+type _Worst = dict[str, tuple[Check, Context]]
+"""Worst result of each check, with what led to it."""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -113,7 +117,16 @@ def check_forces(
     if forces.N < 0:
         left_out += _COMPRESSION_OUT
     left_out += [_BEARING, "deflections and vibration"]
-    return Report(tuple(checks), (*left_out, *_ALWAYS_OUT))
+    context = Context(
+        member=member,
+        moisture=moisture,
+        duration=duration,
+        forces=asdict(forces),
+        net_area=net_area,
+        unbraced_length=unbraced_length,
+        secondary=secondary,
+    )
+    return Report(_with_steps((check, context) for check in checks), (*left_out, *_ALWAYS_OUT))
 
 
 def check_actions(
@@ -154,7 +167,8 @@ def check_actions(
     braced = unbraced_length is not None
     net_area, unbraced_length = _member_options(member, net_area, unbraced_length)
 
-    worst: dict[str, Check] = {}
+    effects = {action.name: asdict(value) for action, value in forces.items()}
+    worst: _Worst = {}
     left_out: dict[str, None] = {}
     signs: set[tuple[str, bool]] = set()
     for combination in ultimate_normal(permanent, variable, grouped_permanent=grouped_permanent):
@@ -175,7 +189,18 @@ def check_actions(
         signs |= {
             (axis, getattr(combined, axis) > 0) for axis in _MOMENTS if getattr(combined, axis)
         }
-        _keep_worst(worst, checks, combination)
+        context = Context(
+            member=member,
+            moisture=moisture,
+            duration=combination.duration,
+            forces=asdict(combined),
+            net_area=net_area,
+            unbraced_length=unbraced_length,
+            secondary=secondary,
+            combination=combination,
+            effects=effects,
+        )
+        _keep_worst(worst, checks, context)
         left_out.update(dict.fromkeys(omissions))
     if not worst:
         raise ValueError("the forces are zero or cancel out in every ultimate combination")
@@ -186,7 +211,7 @@ def check_actions(
     left_out["other sections: the forces of all actions must come from the same section"] = None
     left_out["self-weight, unless included in the given forces"] = None
     left_out.update(dict.fromkeys([_BEARING, "deflections and vibration"]))
-    return Report(tuple(worst.values()), (*left_out, *_ALWAYS_OUT))
+    return Report(_with_steps(worst.values()), (*left_out, *_ALWAYS_OUT))
 
 
 def check_beam(
@@ -274,7 +299,16 @@ def check_beam(
 
     by_name = {action.name: value for action, value in loads.items()}
 
-    worst: dict[str, Check] = {}
+    beam_context = BeamContext(
+        supports=supports,
+        loads=by_name,
+        variable=frozenset(action.name for action in variable),
+        self_weight=SELF_WEIGHT.name if include_self_weight else None,
+        limits=limits,
+        camber=camber,
+        bearing_length=bearing_length,
+    )
+    worst: _Worst = {}
     left_out: dict[str, None] = {}
     for combination in ultimate_normal(permanent, variable, grouped_permanent=grouped_permanent):
         load = combination.effect(by_name)
@@ -284,13 +318,24 @@ def check_beam(
             Mx=beam_theory.max_moment(load, beam.length, supports),
             Vy=beam_theory.max_shear(load, beam.length, supports),
         )
+        context = Context(
+            member=beam,
+            moisture=moisture,
+            duration=combination.duration,
+            forces=asdict(forces),
+            net_area=beam.section.area,
+            unbraced_length=unbraced_length if load > 0 else unbraced_length_uplift,
+            secondary=secondary,
+            combination=combination,
+            beam=beam_context,
+        )
         checks, omissions = _ultimate_checks(
             beam,
             forces,
             combination.duration,
             moisture,
-            beam.section.area,
-            unbraced_length if load > 0 else unbraced_length_uplift,
+            context.net_area,
+            context.unbraced_length,
             secondary,
         )
         if cantilever and not free_end_braced and "lateral stability" in {c.name for c in checks}:
@@ -301,23 +346,12 @@ def check_beam(
         if bearing_length is not None and load > 0:
             reaction = beam_theory.simple_support_reaction(load, beam, supports)
             checks.append(_bearing_check(beam, reaction, bearing_length, combination, moisture))
-        _keep_worst(worst, checks, combination)
+        _keep_worst(worst, checks, context)
         left_out.update(dict.fromkeys(omissions))
     if not worst:
         raise ValueError("the loads cancel out in every ultimate combination")
 
-    _keep_deflections(
-        worst,
-        beam,
-        supports,
-        by_name,
-        permanent,
-        variable,
-        moisture,
-        limits,
-        camber,
-        brittle_finishes,
-    )
+    _keep_deflections(worst, context, permanent, variable, brittle_finishes)
     if supports.has_fixed_end:
         left_out[_FIXED_END] = None
         if "bearing" in worst:
@@ -327,7 +361,7 @@ def check_beam(
     if variable and not brittle_finishes:
         left_out["deflection limit for beams connected to brittle finishes (8.2)"] = None
     left_out["vibration of floors"] = None
-    return Report(tuple(worst.values()), (*left_out, *_ALWAYS_OUT))
+    return Report(_with_steps(worst.values()), (*left_out, *_ALWAYS_OUT))
 
 
 def _split_actions(
@@ -556,39 +590,32 @@ def _bearing_check(
     return _comparison("bearing", "6.3.3", sigma, strength, "MPa")
 
 
-def _keep_worst(worst: dict[str, Check], checks: list[Check], combination: Combination) -> None:
+def _keep_worst(worst: _Worst, checks: list[Check], context: Context) -> None:
     for check in checks:
-        if check.name not in worst or check.ratio > worst[check.name].ratio:
-            worst[check.name] = _with_combination(check, combination)
+        if check.name not in worst or check.ratio > worst[check.name][0].ratio:
+            worst[check.name] = (_with_combination(check, context.combination), context)
 
 
 def _with_combination(check: Check, combination: Combination) -> Check:
     if check.clause.endswith("9.2.1"):
         return check  # does not depend on the loads
-    return Check(
-        name=check.name,
-        clause=check.clause,
-        ratio=check.ratio,
-        demand=check.demand,
-        capacity=check.capacity,
-        unit=check.unit,
-        combination=str(combination),
-    )
+    return replace(check, combination=str(combination))
+
+
+def _with_steps(checks: Iterable[tuple[Check, Context]]) -> tuple[Check, ...]:
+    return tuple(replace(check, steps=steps_of(check.name, context)) for check, context in checks)
 
 
 def _keep_deflections(
-    worst: dict[str, Check],
-    beam: Member,
-    supports: Supports,
-    loads: Mapping[str, float],
+    worst: _Worst,
+    ultimate: Context,
     permanent: list[PermanentAction],
     variable: list[VariableAction],
-    moisture: MoistureClass | int,
-    limits: deflection.DeflectionLimits,
-    camber: float,
     brittle_finishes: bool,
 ) -> None:
-    span = beam.length
+    beam, context = ultimate.member, ultimate.beam
+    span, supports, loads = beam.length, context.supports, context.loads
+    limits, camber = context.limits, context.camber
     permanent_load = sum(loads[action.name] for action in permanent)
     if not (isfinite(camber) and camber >= 0):
         raise ValueError(f"camber must be zero or a positive number, got {camber}")
@@ -600,7 +627,7 @@ def _keep_deflections(
 
     def compare(name: str, value: float, limit: float, combination: Combination) -> None:
         check = _comparison(name, "8.2", abs(value), limit, "mm")
-        _keep_worst(worst, [check], combination)
+        _keep_worst(worst, [check], replace(ultimate, combination=combination))
 
     for combination in service_rare(permanent, variable):
         instantaneous = beam_theory.max_deflection(combination.effect(loads), beam, supports)
@@ -615,6 +642,6 @@ def _keep_deflections(
 
     for combination in service_quasi_permanent(permanent, variable):
         elastic = beam_theory.max_deflection(combination.effect(loads), beam, supports)
-        final = deflection.final_deflection(elastic, moisture)
+        final = deflection.final_deflection(elastic, ultimate.moisture)
         compare("final deflection", final, span / limits.final, combination)
         compare("net final deflection", final - camber, span / limits.net_final, combination)

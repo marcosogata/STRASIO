@@ -30,16 +30,26 @@ _KMOD2 = {
 }
 
 
+def kmod_factors(
+    duration: LoadDuration, moisture: MoistureClass | int, *, recomposed: bool = False
+) -> tuple[float, float]:
+    """Factors kmod1 and kmod2. NBR 7190-1:2022, 5.8.4, Tables 4 and 5.
+
+    ``recomposed`` selects the column of recomposed wood, such as OSB and MDF.
+    """
+    column = 1 if recomposed else 0
+    return _KMOD1[LoadDuration(duration)][column], _KMOD2[MoistureClass(moisture)][column]
+
+
 def kmod(
     duration: LoadDuration, moisture: MoistureClass | int, *, recomposed: bool = False
 ) -> float:
     """Modification factor kmod = kmod1 * kmod2.
 
-    NBR 7190-1:2022, 5.8.4, Tables 4 and 5. ``recomposed`` selects the column of
-    recomposed wood, such as OSB and MDF.
+    NBR 7190-1:2022, 5.8.4. The options are those of ``kmod_factors``.
     """
-    column = 1 if recomposed else 0
-    return _KMOD1[LoadDuration(duration)][column] * _KMOD2[MoistureClass(moisture)][column]
+    kmod1, kmod2 = kmod_factors(duration, moisture, recomposed=recomposed)
+    return kmod1 * kmod2
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -90,15 +90,16 @@ def max_deflection(
         return total * (bending / 8 + shear / 2)
     if supports is Supports.FIXED_FIXED:
         return total * (bending / 384 + shear / 8)
-    if load == 0:
-        return 0
-    reaction = simple_support_reaction(load, member, supports) / total
+    x = propped_deflection_position(member)
+    by_load = bending * x**2 * (6 - 4 * x + x**2) / 24 + shear * (x - x**2 / 2)
+    by_reaction = bending * x**2 * (3 - x) / 6 + shear * x
+    return total * by_load - simple_support_reaction(load, member, supports) * by_reaction
 
-    def deflection(x: float) -> float:
-        """At the fraction x of the span from the fixed end, for q L = 1."""
-        by_load = bending * x**2 * (6 - 4 * x + x**2) / 24 + shear * (x - x**2 / 2)
-        by_reaction = bending * x**2 * (3 - x) / 6 + shear * x
-        return by_load - reaction * by_reaction
+
+def propped_deflection_position(member: Member) -> float:
+    """Where a FIXED_PINNED beam deflects the most: fraction of the span from the fixed end."""
+    bending, shear = _flexibilities(member)
+    reaction = simple_support_reaction(1, member, Supports.FIXED_PINNED) / member.length
 
     def slope(x: float) -> float:
         by_load = bending * x * (3 - 3 * x + x**2) / 6 + shear * (1 - x)
@@ -110,7 +111,7 @@ def max_deflection(
     for _ in range(60):
         middle = (low + high) / 2
         low, high = (middle, high) if slope(middle) > 0 else (low, middle)
-    return total * deflection(low)
+    return low
 
 
 def _flexibilities(member: Member) -> tuple[float, float]:
