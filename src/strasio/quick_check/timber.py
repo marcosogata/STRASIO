@@ -1,12 +1,13 @@
 """Quick check of a sawn or round timber member. NBR 7190-1:2022.
 
-- ``check_forces``: from design forces that the user already knows.
+- ``check_forces``: any member, from the design forces of one combination.
+- ``check_actions``: any member, from the characteristic forces of each action.
 - ``check_beam``: a simply supported beam, from its characteristic loads.
 
 Units: N, mm and MPa. A load of 1 kN/m equals 1 N/mm.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
 from math import isfinite
 
@@ -40,13 +41,25 @@ _ALWAYS_OUT = (
     "notches",
     "fire",
 )
+_COMPRESSION_OUT = (
+    "moments from known eccentricity, design curvature and imposed deformations "
+    "(6.5.5), unless included in the given moments",
+    "accidental bow above L/300 (6.5.2)",
+)
 _BEARING = "bearing on the supports"
 _SUPPORT_ROTATION = "rotation of the beam prevented at the supports (6.5.6)"
+
+_MOMENTS = ("Mx", "My")
 
 
 @dataclass(frozen=True, kw_only=True)
 class Forces:
-    """Design forces in a section, N and N mm. Only the sign of N matters."""
+    """Forces in a section, N and N mm.
+
+    ``check_forces`` takes design forces, and only the sign of N matters there.
+    ``check_actions`` takes the characteristic forces of each action, and every
+    sign matters, because the forces add up.
+    """
 
     N: float = 0
     """Axial force, tension positive."""
@@ -89,27 +102,81 @@ def check_forces(
     of the compressed edge in bending, by default the member length.
     ``secondary`` relaxes the minimum dimensions.
     """
-    area = member.section.area
-    if net_area is None:
-        net_area = area
-    require_positive(net_area=net_area)
-    if net_area > area:
-        raise ValueError(f"net_area ({net_area}) is greater than the area ({area})")
-    if unbraced_length is None:
-        unbraced_length = member.length
-    require_positive(unbraced_length=unbraced_length)
-
+    net_area, unbraced_length = _member_options(member, net_area, unbraced_length)
     checks, left_out = _ultimate_checks(
         member, forces, duration, moisture, net_area, unbraced_length, secondary
     )
     if forces.N < 0:
-        left_out += [
-            "moments from known eccentricity, design curvature and imposed deformations "
-            "(6.5.5), unless included in the given moments",
-            "accidental bow above L/300 (6.5.2)",
-        ]
+        left_out += _COMPRESSION_OUT
     left_out += [_BEARING, "deflections and vibration"]
     return Report(tuple(checks), (*left_out, *_ALWAYS_OUT))
+
+
+def check_actions(
+    member: Member,
+    forces: Mapping[PermanentAction | VariableAction, Forces],
+    moisture: MoistureClass | int,
+    *,
+    grouped_permanent: bool = False,
+    net_area: float | None = None,
+    unbraced_length: float | None = None,
+    secondary: bool = False,
+) -> Report:
+    """Check a member from the characteristic forces that each action causes in it.
+
+    Serves columns, truss bars, purlins and any other member. The function
+    builds the normal ultimate combinations and applies ``check_forces`` to
+    each one. Each check in the report belongs to the combination that is worst
+    for it.
+
+    Use the same sign convention for all actions. The self-weight is not added,
+    because its effect depends on the structure: give it as one more action.
+
+    If the moment changes sign between combinations, the compressed edge
+    changes too: ``unbraced_length`` must then hold for both edges. The other
+    options are those of ``check_forces``.
+    """
+    _timber_of(member)
+    forces = dict(forces)
+    for action, value in forces.items():
+        if not isinstance(value, Forces):
+            raise TypeError(f"the forces of {action!r} must be Forces, got {value!r}")
+    permanent, variable = _split_actions(forces)
+    braced = unbraced_length is not None
+    net_area, unbraced_length = _member_options(member, net_area, unbraced_length)
+
+    worst: dict[str, Check] = {}
+    left_out: dict[str, None] = {}
+    signs: set[tuple[str, bool]] = set()
+    for combination in ultimate_normal(permanent, variable, grouped_permanent=grouped_permanent):
+        combined = _combine(combination, forces)
+        if combined is None:
+            continue
+        checks, omissions = _ultimate_checks(
+            member,
+            combined,
+            combination.duration,
+            moisture,
+            net_area,
+            unbraced_length,
+            secondary,
+        )
+        if combined.N < 0:
+            omissions += _COMPRESSION_OUT
+        signs |= {
+            (axis, getattr(combined, axis) > 0) for axis in _MOMENTS if getattr(combined, axis)
+        }
+        _keep_worst(worst, checks, combination)
+        left_out.update(dict.fromkeys(omissions))
+    if not worst:
+        raise ValueError("the forces cancel out in every ultimate combination")
+
+    reversed_moment = any({(axis, True), (axis, False)} <= signs for axis in _MOMENTS)
+    if braced and reversed_moment and "lateral stability" in worst:
+        left_out["lateral supports of both edges, needed because the moment changes sign"] = None
+    left_out["self-weight, unless included in the given forces"] = None
+    left_out.update(dict.fromkeys([_BEARING, "deflections and vibration"]))
+    return Report(tuple(worst.values()), (*left_out, *_ALWAYS_OUT))
 
 
 def check_beam(
@@ -145,9 +212,8 @@ def check_beam(
     """
     _timber_of(beam)
     loads = dict(loads)
+    permanent, variable = _split_actions(loads)
     for action, value in loads.items():
-        if not isinstance(action, PermanentAction | VariableAction):
-            raise TypeError(f"loads must be permanent or variable actions, got {action!r}")
         if not isfinite(value):
             raise ValueError(f"the load of {action.name} must be a finite number, got {value}")
     if include_self_weight:
@@ -157,6 +223,7 @@ def check_beam(
                 "include_self_weight=False"
             )
         loads[SELF_WEIGHT] = beam_theory.self_weight(beam)
+        permanent.append(SELF_WEIGHT)
     if bearing_length is not None:
         require_positive(bearing_length=bearing_length)
         if bearing_length > beam.length / 2:
@@ -169,8 +236,6 @@ def check_beam(
     if not any(loads.values()):
         raise ValueError("at least one load different from zero is required")
 
-    permanent = [action for action in loads if isinstance(action, PermanentAction)]
-    variable = [action for action in loads if isinstance(action, VariableAction)]
     by_name = {action.name: value for action, value in loads.items()}
 
     worst: dict[str, Check] = {}
@@ -210,6 +275,48 @@ def check_beam(
         left_out["deflection limit for beams connected to brittle finishes (8.2)"] = None
     left_out["vibration of floors"] = None
     return Report(tuple(worst.values()), (*left_out, *_ALWAYS_OUT))
+
+
+def _split_actions(
+    actions: Iterable[PermanentAction | VariableAction],
+) -> tuple[list[PermanentAction], list[VariableAction]]:
+    actions = list(actions)
+    for action in actions:
+        if not isinstance(action, PermanentAction | VariableAction):
+            raise TypeError(f"only permanent or variable actions are accepted, got {action!r}")
+    return (
+        [action for action in actions if isinstance(action, PermanentAction)],
+        [action for action in actions if isinstance(action, VariableAction)],
+    )
+
+
+def _member_options(
+    member: Member, net_area: float | None, unbraced_length: float | None
+) -> tuple[float, float]:
+    area = member.section.area
+    if net_area is None:
+        net_area = area
+    require_positive(net_area=net_area)
+    if net_area > area:
+        raise ValueError(f"net_area ({net_area}) is greater than the area ({area})")
+    if unbraced_length is None:
+        unbraced_length = member.length
+    require_positive(unbraced_length=unbraced_length)
+    return net_area, unbraced_length
+
+
+def _combine(
+    combination: Combination, forces: Mapping[PermanentAction | VariableAction, Forces]
+) -> Forces | None:
+    """Design forces of a combination, or None when they all cancel out."""
+    combined = {}
+    for field in fields(Forces):
+        effects = {action.name: getattr(value, field.name) for action, value in forces.items()}
+        total = combination.effect(effects)
+        # Forces that cancel leave a rounding residue, whose sign means nothing.
+        size = combination.effect({name: abs(effect) for name, effect in effects.items()})
+        combined[field.name] = total if abs(total) > 1e-9 * size else 0
+    return Forces(**combined) if any(combined.values()) else None
 
 
 def _ultimate_checks(
