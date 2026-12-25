@@ -2,7 +2,7 @@
 
 Trechos da norma que estão incompletos, vagos ou em conflito, e como o STRASIO os trata. O código cita o identificador (`INT-01` etc.), e a memória de cálculo informa quando uma interpretação foi usada.
 
-## Aprovadas em 25/12/2026
+## Aprovadas
 
 | Código | Item | Dúvida | Decisão |
 | --- | --- | --- | --- |
@@ -16,12 +16,7 @@ Trechos da norma que estão incompletos, vagos ou em conflito, e como o STRASIO 
 | INT-08 | 8.2, Tabela 21 | Os limites de flecha são faixas | Adotar o mais rígido como padrão, editável |
 | INT-09 | 5.8.4.1 | Não há classe de duração definida para a sobrecarga de cobertura | Longa duração como padrão, editável |
 | INT-10 | 7.2 | O efeito de confinamento só é recomendado após ensaio | Desligado por padrão |
-
-## Aguardando decisão
-
-Surgiram ao resolver os [exemplos de validação](../validacao/v0.1.md).
-
-| Código | Item | Dúvida | Proposta |
-| --- | --- | --- | --- |
-| INT-11 | 6.2.4 e 6.3.3 | O α_n, que aumenta a resistência em áreas pequenas de apoio, também multiplica o valor da Tabela 3? | Não multiplicar, a favor da segurança (exemplo 7) |
+| INT-11 | 6.2.4 e 6.3.3 | O α_n, que aumenta a resistência em áreas pequenas de apoio, também multiplica o valor da Tabela 3? | Não multiplicar (exemplo 7) |
 | INT-12 | 6.4.3 e 6.4.4 | Em viga entalhada perto do apoio, dá para usar a cortante reduzida? | Usar a cortante total no entalhe (exemplo 9) |
+
+Todas foram aprovadas em 25/12/2026. As duas últimas surgiram ao resolver os [exemplos de validação](../validacao/v0.1.md).
