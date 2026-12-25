@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from PySide6.QtCore import QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
     QGroupBox,
@@ -95,7 +95,9 @@ class NumberField(QLineEdit):
 
 
 class SupportButton(QAbstractButton):
-    """Button with the drawing of a support case."""
+    """Button with the drawing of a support case. Never narrower than its name."""
+
+    FONT_PIXELS = 12
 
     def __init__(self, supports: Supports) -> None:
         super().__init__()
@@ -107,7 +109,11 @@ class SupportButton(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def sizeHint(self) -> QSize:
-        return QSize(74, 58)
+        name = QFontMetrics(theme.font(self.FONT_PIXELS, bold=True))
+        return QSize(max(name.horizontalAdvance(self.text()) + 8, 58), 58)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -125,7 +131,7 @@ class SupportButton(QAbstractButton):
         drawing = Drawing(painter, 23, left, 19, weight=1.15, background=background)
         drawing.supports(self.supports, length)
         drawing.beam(length)
-        painter.setFont(theme.font(12, bold=on))
+        painter.setFont(theme.font(self.FONT_PIXELS, bold=on))
         painter.setPen(QColor(theme.INK))
         box = QRectF(0, 38, self.width(), 18)
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, self.text())

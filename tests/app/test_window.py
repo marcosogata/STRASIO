@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QPushButton
 
 from strasio import text
@@ -279,8 +280,8 @@ def test_no_text_is_cut(dialog):
             if part.isVisible() and not (isinstance(part, QLabel) and part.wordWrap()):
                 assert part.width() >= part.minimumSizeHint().width(), part.text()
         for button in dialog.supports.buttons():
-            metrics = button.fontMetrics()
-            assert metrics.horizontalAdvance(button.text()) <= button.width() + 8
+            metrics = QFontMetrics(theme.font(button.FONT_PIXELS, bold=True))
+            assert metrics.horizontalAdvance(button.text()) <= button.width() - 4
 
 
 def test_results_never_scroll(dialog):
