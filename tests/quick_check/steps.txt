@@ -1,0 +1,106 @@
+A | area | mm2 | MEMBER |
+A_min | minimum area | mm2 | CHECK | 9.2.1
+A_net | net area | mm2 | MEMBER |
+E | modulus of elasticity | MPa | MEMBER |
+E | modulus of elasticity | MPa | STRENGTH |
+E_05 | fifth percentile of the modulus of elasticity | MPa | STRENGTH |
+E_ef | effective modulus of elasticity | MPa | STRENGTH | 5.8.7
+G | shear modulus | MPa | MEMBER |
+I_x | second moment of area about x | mm4 | MEMBER |
+I_y | second moment of area about y | mm4 | MEMBER |
+L | span | mm | MEMBER |
+L_0x | buckling length about x | mm | MEMBER |
+L_0y | buckling length about y | mm | MEMBER |
+L_1 | distance between lateral supports | mm | MEMBER |
+M_x# | characteristic moment about x | N mm | LOADS |
+M_xd | design moment about x | N mm | LOADS |
+M_y# | characteristic moment about y | N mm | LOADS |
+M_yd | design moment about y | N mm | LOADS |
+N_# | characteristic axial force | N | LOADS |
+N_d | design axial force | N | LOADS |
+R | reaction at the simple support | N | LOADS |
+T_# | characteristic torque | N mm | LOADS |
+T_d | design torque | N mm | LOADS |
+V_x# | characteristic shear force along x | N | LOADS |
+V_xd | design shear force along x | N | LOADS |
+V_y# | characteristic shear force along y | N | LOADS |
+V_yd | design shear force along y | N | LOADS |
+W_t | torsion modulus | mm3 | MEMBER |
+W_x | section modulus about x | mm3 | MEMBER |
+W_y | section modulus about y | mm3 | MEMBER |
+a_M | bending flexibility | mm/N | MEMBER |
+a_V | shear flexibility | mm/N | MEMBER |
+alpha_n | bearing factor |  | STRENGTH | 6.2.4
+b | width | mm | MEMBER |
+beta_M | lateral stability factor |  | CHECK | 6.5.6
+beta_c | straightness factor |  | CHECK | 6.5.5, INT-17
+c | bearing length | mm | MEMBER |
+d | diameter | mm | MEMBER |
+delta_0 | camber | mm | CHECK |
+delta_M | deflection from bending | mm | CHECK |
+delta_V | deflection from shear | mm | CHECK |
+delta_abs | absolute limit | mm | CHECK | 8.2
+delta_el | elastic deflection | mm | CHECK |
+delta_fin | final deflection | mm | CHECK | 8.1
+delta_inst | instantaneous deflection | mm | CHECK |
+delta_lim | deflection limit | mm | CHECK | ; 8.2; Table 21; Table 21, INT-08; Table 21, INT-08, INT-18; Table 21, INT-18
+delta_net | net final deflection | mm | CHECK | 8.2
+delta_var | deflection from variable actions | mm | CHECK |
+fc0_d | design compressive strength | MPa | STRENGTH | 5.8.3
+fc0_k | characteristic compressive strength | MPa | STRENGTH |
+fc90_d | design strength perpendicular to the grain | MPa | STRENGTH | 6.3.3; 6.3.3, INT-01
+fc90_k | characteristic strength perpendicular to the grain | MPa | STRENGTH |
+fm_d | design bending strength | MPa | STRENGTH | 5.8.3
+fm_k | characteristic bending strength | MPa | STRENGTH |
+ft0_d | design tensile strength | MPa | STRENGTH | 5.8.3
+ft0_k | characteristic tensile strength | MPa | STRENGTH |
+fv_d | design shear strength | MPa | STRENGTH | 5.8.3, INT-02
+fv_k | characteristic shear strength | MPa | STRENGTH |
+g | gravity | N/kg | LOADS |
+gamma_n | partial factor |  | STRENGTH | 5.8.5
+gamma_v | partial factor |  | STRENGTH | 5.8.5
+h | height | mm | MEMBER |
+i_x | radius of gyration about x | mm | MEMBER |
+i_y | radius of gyration about y | mm | MEMBER |
+k_M | biaxial bending factor |  | CHECK | 6.3.5
+k_cx | buckling factor about x |  | CHECK | 6.5.5
+k_cy | buckling factor about y |  | CHECK | 6.5.5
+k_s | shear deformation factor |  | MEMBER |
+k_tau | shear stress factor |  | CHECK | 6.4.2
+k_x | auxiliary factor about x |  | CHECK | 6.5.5
+k_y | auxiliary factor about y |  | CHECK | 6.5.5
+kmod | modification factor |  | STRENGTH | 5.8.4
+kmod1 | load duration factor |  | STRENGTH | Table 4
+kmod2 | moisture factor |  | STRENGTH | Table 5
+lambda | slenderness |  | CHECK | 6.5.3
+lambda_max | largest slenderness |  | CHECK | 6.5.3
+lambda_relx | relative slenderness about x |  | CHECK | 6.5.4
+lambda_rely | relative slenderness about y |  | CHECK | 6.5.4
+lambda_x | slenderness about x |  | MEMBER | 6.5.3
+lambda_y | slenderness about y |  | MEMBER | 6.5.3
+n | length over side |  | CHECK | 9.3
+n_1 | distance over width |  | CHECK | 6.5.6
+n_1max | largest distance over width |  | CHECK | 6.5.6
+n_max | largest length over side |  | CHECK | 9.3
+phi | creep factor |  | CHECK | Table 20
+q_# | characteristic load | N/mm | LOADS |
+q_d | design load | N/mm | LOADS |
+q_s | load of the quasi-permanent combination | N/mm | LOADS |
+q_s | load of the rare combination | N/mm | LOADS |
+q_s | load of the variable actions | N/mm | LOADS |
+ratio | utilisation |  | CHECK | 6.3.2; 6.3.3; 6.3.4; 6.3.5; 6.3.6; 6.3.7; 6.4.2; 6.4.5; 6.5.3; 6.5.5; 6.5.6; 8.2; 9.2.1; 9.3
+ratio_x | first equation |  | CHECK | 6.3.5; 6.3.6; 6.3.7; 6.5.5
+ratio_y | second equation |  | CHECK | 6.3.5; 6.3.6; 6.3.7; 6.5.5
+rho | mean density | kg/mm3 | LOADS |
+sigma_90 | bearing stress | MPa | CHECK |
+sigma_c | compressive stress | MPa | CHECK |
+sigma_lim | stress limit for lateral stability | MPa | CHECK | 6.5.6
+sigma_max | largest compressive stress | MPa | CHECK |
+sigma_t | tensile stress | MPa | CHECK |
+sigma_x | bending stress about x | MPa | CHECK |
+sigma_y | bending stress about y | MPa | CHECK |
+t | thickness | mm | MEMBER |
+t_min | minimum thickness | mm | CHECK | 9.2.1
+tau | shear stress | MPa | CHECK | 6.4.2
+tau | torsion stress | MPa | CHECK | 6.4.5
+x_r | position of the largest deflection, from the fixed end, over the span |  | CHECK |
