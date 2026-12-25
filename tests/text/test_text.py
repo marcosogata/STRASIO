@@ -165,6 +165,7 @@ def test_formulas():
     step = _step("q_d * L**2 / 8", q, span, stage=Stage.LOADS)
     assert text.formula(step) == "q<sub>d</sub> · L<sup>2</sup> / 8"
     assert text.numbers(step) == "(\u22126,955) · 5<sup>2</sup> / 8"
+    assert text.numbers(_step("L + q_d", q, span)) == f"5{NB}000 + (\u22126,955)"
     assert text.formula(_step("L / (q_d + 1)", q, span)) == "L / (q<sub>d</sub> + 1)"
     assert text.formula(_step("L / (q_d * L)", q, span)) == "L / (q<sub>d</sub> · L)"
     assert text.formula(_step("L - (q_d - L)", q, span)) == "L \u2212 (q<sub>d</sub> \u2212 L)"
