@@ -2,6 +2,10 @@
 
 Every function returns utilisation ratios: the member is safe up to 1.0.
 Stresses are absolute values in MPa. Stability is a separate check (6.5).
+
+If the grain is inclined more than 6 degrees, the caller must reduce ft0,d,
+fc0,d and fm,d with ``grain.strength_at_angle`` before using these functions
+(6.3.2 to 6.3.7).
 """
 
 from strasio.core._validation import require_positive
@@ -14,10 +18,18 @@ def bending_reduction(section: Section) -> float:
 
 
 def theoretical_span(support_axis_distance: float, clear_span: float, height: float) -> float:
-    """Design span of a member in bending, mm. NBR 7190-1:2022, 6.3.4."""
+    """Design span of a member in bending, mm. NBR 7190-1:2022, 6.3.4.
+
+    ``height`` is the depth of the section at midspan.
+    """
     require_positive(
         support_axis_distance=support_axis_distance, clear_span=clear_span, height=height
     )
+    if support_axis_distance < clear_span:
+        raise ValueError(
+            f"support_axis_distance ({support_axis_distance}) must not be smaller than "
+            f"clear_span ({clear_span})"
+        )
     return min(support_axis_distance, clear_span + min(height, 100))
 
 
@@ -28,7 +40,10 @@ def tension(sigma_t: float, ft0_d: float) -> float:
 
 
 def compression(sigma_c: float, fc_d: float) -> float:
-    """Compression parallel or perpendicular to the grain. NBR 7190-1:2022, 6.3.3."""
+    """Compression parallel or perpendicular to the grain. NBR 7190-1:2022, 6.3.3.
+
+    Parallel to the grain, the stress refers to the net area.
+    """
     _check(sigma_c, fc_d=fc_d)
     return sigma_c / fc_d
 

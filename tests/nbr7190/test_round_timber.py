@@ -31,3 +31,9 @@ def test_uniform_log_keeps_its_diameter():
 def test_swapped_ends_are_rejected():
     with pytest.raises(ValueError, match="d_max"):
         equivalent_diameter(240, 180)
+
+
+@pytest.mark.parametrize("ends", [(0, 200), (-1, 200), (float("nan"), 200), (200, float("nan"))])
+def test_invalid_diameters_are_rejected(ends):
+    with pytest.raises(ValueError, match="positive"):
+        equivalent_diameter(*ends)

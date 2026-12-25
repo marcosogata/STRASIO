@@ -1,3 +1,6 @@
+from dataclasses import replace
+from math import inf, nan
+
 import pytest
 
 from strasio.codes.nbr7190 import clear_wood_class, design_values, structural_class
@@ -43,7 +46,20 @@ def test_example_7_bearing(examples):
 
 @pytest.mark.parametrize(
     ("length", "expected"),
-    [(5, 2.0), (10, 2.0), (15, 1.85), (50, 1.3), (62.5, 1.225), (75, 1.15), (150, 1), (400, 1)],
+    [
+        (10, 2.0),
+        (20, 1.7),
+        (30, 1.55),
+        (40, 1.4),
+        (50, 1.3),
+        (75, 1.15),
+        (100, 1.1),
+        (150, 1.0),
+        (5, 2.0),
+        (15, 1.85),
+        (62.5, 1.225),
+        (400, 1.0),
+    ],
 )
 def test_bearing_factor_table(length, expected):
     assert bearing_factor(length, FAR) == pytest.approx(expected)
@@ -76,10 +92,42 @@ def test_tension_perpendicular_uses_the_smaller_value():
     assert tension_perpendicular(timber, values) == pytest.approx(0.54 * 0.4 / 1.4)
 
 
-def test_invalid_input_is_rejected():
-    with pytest.raises(ValueError):
-        bearing_factor(0, FAR)
-    with pytest.raises(ValueError):
-        bearing_factor(50, -1)
-    with pytest.raises(ValueError):
-        strength_at_angle(10, 1, 91)
+def test_tension_perpendicular_from_parallel_strength_can_govern():
+    timber = replace(structural_class("C24"), ft0_k=6, ft90_k=0.5)
+    values = design_values(timber, "long", 1)
+    assert tension_perpendicular(timber, values) == pytest.approx(0.06 * 0.7 * 6 / 1.4)
+
+
+@pytest.mark.parametrize("length", [0, -10, nan])
+def test_invalid_bearing_length(length):
+    with pytest.raises(ValueError, match="length"):
+        bearing_factor(length, FAR)
+
+
+@pytest.mark.parametrize("distance", [-1, nan, inf])
+def test_invalid_end_distance(distance):
+    with pytest.raises(ValueError, match="end_distance"):
+        bearing_factor(20, distance)
+
+
+def test_bearing_at_the_very_end_is_valid():
+    assert bearing_factor(20, 0) == 1.0
+
+
+@pytest.mark.parametrize("alpha_n", [170, 0.9, -1, nan])
+def test_a_length_is_not_accepted_as_alpha_n(alpha_n):
+    timber = clear_wood_class("D40")
+    with pytest.raises(ValueError, match="alpha_n"):
+        compression_perpendicular(timber, design_values(timber, "long", 2), alpha_n)
+
+
+@pytest.mark.parametrize("angle", [-1, 91, nan])
+def test_invalid_angle(angle):
+    with pytest.raises(ValueError, match="angle"):
+        strength_at_angle(10, 1, angle)
+
+
+@pytest.mark.parametrize(("f0", "f90"), [(1, 10), (0, 0), (10, 0), (10, nan)])
+def test_invalid_strengths(f0, f90):
+    with pytest.raises(ValueError, match="f0|f90"):
+        strength_at_angle(f0, f90, 80)

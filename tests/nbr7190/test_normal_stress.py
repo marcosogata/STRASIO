@@ -1,3 +1,5 @@
+from math import nan
+
 import pytest
 
 from strasio.codes.nbr7190 import design_values, structural_class
@@ -91,8 +93,39 @@ def test_theoretical_span():
     assert theoretical_span(4050, 4000, 400) == 4050
 
 
-def test_signed_stresses_are_rejected():
-    with pytest.raises(ValueError, match="absolute"):
-        bending(-1, 0, 10, 0.7)
-    with pytest.raises(ValueError, match="absolute"):
-        tension(float("nan"), 10)
+@pytest.mark.parametrize("arguments", [(4000, 4200, 200), (0, 4000, 200), (4200, 0, 200)])
+def test_invalid_spans_are_rejected(arguments):
+    with pytest.raises(ValueError, match="span|support"):
+        theoretical_span(*arguments)
+    with pytest.raises(ValueError, match="height"):
+        theoretical_span(4200, 4000, 0)
+
+
+@pytest.mark.parametrize("bad", [-1, nan])
+def test_signed_stresses_are_rejected(bad):
+    calls = [
+        lambda: tension(bad, 10),
+        lambda: compression(bad, 10),
+        lambda: bending(bad, 0, 10, 0.7),
+        lambda: bending(0, bad, 10, 0.7),
+        lambda: bending_and_tension(bad, 0, 0, 10, 10, 0.7),
+        lambda: bending_and_compression(bad, 0, 0, 10, 10, 0.7),
+    ]
+    for call in calls:
+        with pytest.raises(ValueError, match="absolute"):
+            call()
+
+
+@pytest.mark.parametrize("bad", [0, -1, nan])
+def test_invalid_strengths_are_rejected(bad):
+    calls = [
+        lambda: tension(1, bad),
+        lambda: compression(1, bad),
+        lambda: bending(1, 1, bad, 0.7),
+        lambda: bending(1, 1, 10, bad),
+        lambda: bending_and_tension(1, 1, 1, bad, 10, 0.7),
+        lambda: bending_and_compression(1, 1, 1, bad, 10, 0.7),
+    ]
+    for call in calls:
+        with pytest.raises(ValueError, match="positive"):
+            call()

@@ -1,6 +1,6 @@
 """Strength across the grain and at an angle to it. NBR 7190-1:2022, 6.2 and 6.3.3."""
 
-from math import cos, radians, sin
+from math import cos, isfinite, radians, sin
 
 from strasio.codes.nbr7190.design_values import GAMMA_NORMAL, DesignValues
 from strasio.codes.nbr7190.timber import Timber
@@ -27,12 +27,12 @@ def bearing_factor(length: float, end_distance: float) -> float:
 
     ``length`` is measured along the grain and ``end_distance`` goes from the
     loaded area to the nearest end of the member, both in mm. For washers,
-    ``length`` is the diameter or side. Below the first row of the table, the
-    factor of that row applies.
+    ``length`` is the diameter or side. The standard gives no value below 10 mm;
+    the factor for 10 mm is kept there, which is on the safe side.
     """
     require_positive(length=length)
-    if end_distance < 0:
-        raise ValueError(f"end_distance must not be negative, got {end_distance}")
+    if not (isfinite(end_distance) and end_distance >= 0):
+        raise ValueError(f"end_distance must be zero or a positive number, got {end_distance}")
     if end_distance < 75 or length >= 150:
         return 1.0
     if length <= _TABLE_6[0][0]:
@@ -48,7 +48,10 @@ def compression_perpendicular(timber: Timber, values: DesignValues, alpha_n: flo
 
     NBR 7190-1:2022, 6.3.3. INT-01: the smaller of 0.25 fc0,d alpha_n and the
     value from Table 3. INT-11: alpha_n does not multiply the table value.
+    ``alpha_n`` is the result of ``bearing_factor``, not a length.
     """
+    if not 1 <= alpha_n <= 2:
+        raise ValueError(f"alpha_n must be from 1 to 2, got {alpha_n}")
     from_parallel = 0.25 * values.fc0_d * alpha_n
     if timber.fc90_k is None:
         return from_parallel
@@ -71,9 +74,19 @@ def tension_perpendicular(timber: Timber, values: DesignValues) -> float:
 def strength_at_angle(f0: float, f90: float, angle: float) -> float:
     """Strength at an angle to the grain, in degrees. Hankinson formula.
 
-    NBR 7190-1:2022, 6.2.8. Angles up to 6 degrees need no reduction.
+    NBR 7190-1:2022, 6.2.8. Angles up to 6 degrees need no reduction. ``f0`` and
+    ``f90`` are the strengths parallel and perpendicular to the grain:
+
+    - compression: fc0,d and ``compression_perpendicular``;
+    - tension: ft0,d and ``tension_perpendicular``;
+    - bending: fm,d and ``tension_perpendicular`` (INT-14).
+
+    Near 90 degrees the tension result is not a usable strength: 6.2.3 does not
+    allow safety to depend on tension perpendicular to the grain.
     """
     require_positive(f0=f0, f90=f90)
+    if f90 > f0:
+        raise ValueError(f"f90 ({f90}) must not be greater than f0 ({f0})")
     if not 0 <= angle <= 90:
         raise ValueError(f"angle must be from 0 to 90 degrees, got {angle}")
     if angle <= _ANGLE_WITHOUT_REDUCTION:

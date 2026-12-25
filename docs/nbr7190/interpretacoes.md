@@ -28,4 +28,4 @@ Surgiram ao programar as resistências inclinadas às fibras.
 | Código | Item | Dúvida | Proposta |
 | --- | --- | --- | --- |
 | INT-13 | 6.2.3 e Tabela 3 | A tração perpendicular às fibras tem dois valores: 0,06 · f_t0,d e o da tabela. Na C24, o primeiro é cerca de duas vezes o segundo | Usar o menor, como na INT-01 |
-| INT-14 | 6.3.4 e 6.2.8 | Na flexão com fibras inclinadas, a norma manda reduzir f_m,d, mas não diz qual resistência perpendicular usar | Usar a de tração, que é a menor |
+| INT-14 | 6.3.4 a 6.3.7 e 6.2.8 | Na flexão com fibras inclinadas, a norma manda reduzir f_m,d, mas não diz qual resistência perpendicular usar | Usar a de tração, que é a menor |
