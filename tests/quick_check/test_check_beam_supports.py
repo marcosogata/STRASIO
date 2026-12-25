@@ -1,6 +1,7 @@
 import pytest
 
 from strasio.codes.nbr7190 import structural_class
+from strasio.codes.nbr7190.deflection import DeflectionLimits
 from strasio.codes.nbr8681 import PermanentAction, PermanentType, VariableAction, VariableType
 from strasio.core import CircularSection, LoadDuration, Member, RectangularSection, Supports
 from strasio.core.beam import max_deflection
@@ -162,6 +163,37 @@ def test_brittle_finishes_of_a_cantilever():
     check = report["deflection from variable actions"]
     assert check.capacity == pytest.approx(2000 / 250)
     assert check.demand == pytest.approx(max_deflection(1.0, _beam(2000), Supports.CANTILEVER))
+
+
+@pytest.mark.parametrize("supports", FIXED[1:])
+def test_brittle_finishes_of_a_span_with_fixed_ends(supports):
+    report = check_beam(
+        _beam(3000), {DEAD: 1.0, WIND: 1.0}, 1, supports=supports, brittle_finishes=True
+    )
+    pinned = check_beam(_beam(3000), {DEAD: 1.0, WIND: 1.0}, 1, brittle_finishes=True)
+    name = "deflection from variable actions"
+    assert report[name].capacity == pinned[name].capacity == pytest.approx(3000 / 500)
+
+
+@pytest.mark.parametrize("supports", list(Supports))
+def test_given_limits_replace_the_default_ones(supports):
+    limits = DeflectionLimits(instantaneous=100, final=110, net_final=120)
+    report = _check(supports, limits=limits)
+    assert report["instantaneous deflection"].capacity == pytest.approx(5000 / 100)
+    assert report["final deflection"].capacity == pytest.approx(5000 / 110)
+    assert report["net final deflection"].capacity == pytest.approx(5000 / 120)
+
+
+def test_bearing_beside_a_fixed_end_warns_about_its_rotation():
+    text = "larger reaction at the simple support"
+    assert _says(_check(Supports.FIXED_PINNED, bearing_length=100), text)
+    assert not _says(_check(Supports.FIXED_PINNED), text)
+    assert not _says(_check(Supports.PINNED_PINNED, bearing_length=100), text)
+
+
+def test_supports_must_come_from_the_enumeration():
+    with pytest.raises(TypeError, match="supports"):
+        _check("cantilever")
 
 
 def test_camber_uses_the_deflection_of_the_right_beam():

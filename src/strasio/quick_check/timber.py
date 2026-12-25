@@ -51,6 +51,7 @@ _BEARING = "bearing on the supports"
 _SUPPORT_ROTATION = "rotation of the beam prevented at the supports (6.5.6)"
 _FREE_END = "lateral stability, because the free end may rotate about the beam axis (6.5.6)"
 _FIXED_END = "connection at the fixed end, which must resist the moment without rotating"
+_PROPPED_BEARING = "larger reaction at the simple support if the fixed end rotates"
 
 _MOMENTS = ("Mx", "My")
 
@@ -211,8 +212,9 @@ def check_beam(
     downwards. The length of the member is the design span (6.3.4).
 
     ``supports`` gives the end conditions. A fixed end is taken as perfectly
-    rigid, which timber connections seldom are: if it rotates, the deflection
-    grows and the moment moves to the span.
+    rigid, which timber connections seldom are. If it rotates, the deflection
+    grows, and in beams with two supports the moment in the span and the reaction
+    of the simple support grow too.
 
     ``unbraced_length`` is the distance between lateral supports of the edge
     that downward loads compress: the top edge of a simply supported beam and
@@ -234,6 +236,8 @@ def check_beam(
     Each check in the report belongs to the combination that is worst for it.
     """
     _timber_of(beam)
+    if not isinstance(supports, Supports):
+        raise TypeError(f"supports must be a member of Supports, got {supports!r}")
     loads = dict(loads)
     permanent, variable = _split_actions(loads)
     for action, value in loads.items():
@@ -316,6 +320,8 @@ def check_beam(
     )
     if supports.has_fixed_end:
         left_out[_FIXED_END] = None
+        if "bearing" in worst:
+            left_out[_PROPPED_BEARING] = None
     if supports.has_simple_support and "bearing" not in worst:
         left_out[_BEARING] = None
     if variable and not brittle_finishes:
