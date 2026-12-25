@@ -52,7 +52,7 @@ _OMISSIONS = {
     "fire": "Incêndio",
     "grain inclined more than 6 degrees": "Fibras inclinadas mais de 6°",
     "holes, except the net area given for axial forces": (
-        "Furos, salvo a área líquida dada para a normal"
+        "Furos, exceto na área líquida da força normal"
     ),
     "larger reaction at the simple support if the fixed end rotates": (
         "Reação maior no apoio simples, se o engaste girar"
