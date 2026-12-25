@@ -29,6 +29,33 @@ for check in report.checks:
 print("Not checked:", *report.not_checked, sep="\n- ")
 ```
 
+Other members, such as columns and truss bars, are checked from the forces that each action causes in one section. STRASIO builds the combinations:
+
+```python
+from strasio.codes.nbr8681 import VariableAction, VariableType
+from strasio.core import LoadDuration
+from strasio.quick_check import Forces, check_actions
+
+column = Member(
+    section=RectangularSection(b=150, h=150),
+    material=structural_class("C24"),
+    length=3000,
+)
+live = VariableAction("live load", VariableType.RESIDENTIAL, LoadDuration.LONG)
+wind = VariableAction("wind", VariableType.WIND, LoadDuration.INSTANTANEOUS)
+
+report = check_actions(
+    column,
+    {
+        dead: Forces(N=-30e3),  # N, compression is negative
+        live: Forces(N=-25e3),
+        wind: Forces(Mx=1.5e6, Vy=2e3),  # N mm and N
+    },
+    moisture=1,
+)
+print(report.governing.name, f"{report.governing.ratio:.0%}", report.governing.combination)
+```
+
 ## What it will do
 
 - **Quick check:** verify one member in seconds, from its loads or its internal forces, without building a model.

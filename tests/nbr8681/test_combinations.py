@@ -1,3 +1,5 @@
+from itertools import product
+
 import pytest
 
 from strasio.codes.nbr8681 import (
@@ -163,3 +165,20 @@ def test_invalid_input_is_rejected():
         ultimate_normal([])
     with pytest.raises(KeyError):
         ultimate_normal([TIMBER])[0].effect({"other": 1.0})
+
+
+@pytest.mark.parametrize("signs", list(product((1, -1), repeat=4)))
+def test_every_subset_of_accompanying_actions_is_listed(signs):
+    actions = [
+        VariableAction(f"live {i}", VariableType.RESIDENTIAL, LoadDuration.LONG) for i in range(4)
+    ]
+    effects = {
+        a.name: sign * (i + 1) for i, (a, sign) in enumerate(zip(actions, signs, strict=True))
+    }
+    largest, _ = _extremes(ultimate_normal([], actions), effects)
+    # Leading: 1.5. Accompanying: 1.5 x 0.5, only the ones that increase the effect.
+    expected = max(
+        1.5 * leader + sum(0.75 * e for n, e in effects.items() if n != name and e > 0)
+        for name, leader in effects.items()
+    )
+    assert largest.effect(effects) == pytest.approx(expected)
