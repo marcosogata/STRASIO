@@ -29,7 +29,7 @@ for check in report.checks:
 print("Not checked:", *report.not_checked, sep="\n- ")
 ```
 
-Other members, such as columns and truss bars, are checked from the forces that each action causes in them. STRASIO builds the combinations:
+Other members, such as columns and truss bars, are checked from the forces that each action causes in one section. STRASIO builds the combinations:
 
 ```python
 from strasio.codes.nbr8681 import VariableAction, VariableType

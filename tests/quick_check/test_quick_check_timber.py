@@ -241,7 +241,7 @@ def test_invalid_input_is_rejected(beam):
     with pytest.raises(TypeError, match="Timber"):
         check_forces(replace(beam, material=steel), Forces(N=1), "long", 1)
     with pytest.raises(ValueError, match="at least one force"):
-        Forces()
+        check_forces(beam, Forces(), "long", 1)
     with pytest.raises(ValueError, match="at least one load"):
         check_beam(beam, {}, 1, include_self_weight=False)
     for bad in (nan, inf):

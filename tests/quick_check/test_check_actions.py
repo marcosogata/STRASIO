@@ -79,6 +79,38 @@ def test_each_check_keeps_its_worst_combination(column, grouped):
     assert {"bending and tension", "bending and compression", "buckling", "torsion"} <= set(worst)
 
 
+def test_column_solved_by_hand(column):
+    forces = {DEAD: Forces(N=-30e3), LIVE: Forces(N=-25e3), WIND: Forces(Mx=1.5e6, Vy=2e3)}
+    report = check_actions(column, forces, 1)
+    # The live load leads, so kmod = 0.7 even with wind: fc0,d = 10.5 and fm,d = 12 MPa.
+    N, M = 1.5 * 30e3 + 1.5 * 25e3, 1.4 * 0.6 * 1.5e6
+    kc = 0.5620  # slenderness 69.28, relative slenderness 1.175
+    expected = N / 22_500 / (kc * 10.5) + M / 562_500 / 12
+    assert expected == pytest.approx(0.808, abs=1e-3)
+    assert report["buckling"].ratio == pytest.approx(expected, rel=1e-3)
+    assert report.governing.name == "buckling"
+
+
+def test_the_section_of_the_forces_matters():
+    # Mixing the largest moments of two sections passes, but the second section fails.
+    beam = Member(
+        section=RectangularSection(80, 200), material=structural_class("C24"), length=4000
+    )
+    mixed = check_actions(beam, {DEAD: Forces(Mx=3.6e6), WIND: Forces(Mx=-6e6)}, 1)
+    second = check_actions(beam, {DEAD: Forces(Mx=-1.8e6), WIND: Forces(Mx=-6e6)}, 1)
+    assert mixed["bending"].passes
+    assert not second["bending"].passes
+    assert _says(mixed, "same section")
+
+
+def test_an_action_without_effect_changes_nothing(column):
+    forces = {DEAD: Forces(N=-30e3), LIVE: Forces(N=-25e3)}
+    with_wind = check_actions(column, {**forces, WIND: Forces()}, 1)
+    assert with_wind["buckling"] == check_actions(column, forces, 1)["buckling"]
+    with pytest.raises(ValueError, match="zero"):
+        check_actions(column, {DEAD: Forces()}, 1)
+
+
 def test_agrees_with_check_beam():
     beam = Member(
         section=RectangularSection(80, 200), material=structural_class("C24"), length=4000

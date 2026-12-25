@@ -78,8 +78,6 @@ class Forces:
         for name, value in values.items():
             if not isfinite(value):
                 raise ValueError(f"{name} must be a finite number, got {value}")
-        if not any(values.values()):
-            raise ValueError("at least one force is required")
 
 
 def check_forces(
@@ -102,6 +100,8 @@ def check_forces(
     of the compressed edge in bending, by default the member length.
     ``secondary`` relaxes the minimum dimensions.
     """
+    if forces == Forces():
+        raise ValueError("at least one force is required")
     net_area, unbraced_length = _member_options(member, net_area, unbraced_length)
     checks, left_out = _ultimate_checks(
         member, forces, duration, moisture, net_area, unbraced_length, secondary
@@ -122,7 +122,12 @@ def check_actions(
     unbraced_length: float | None = None,
     secondary: bool = False,
 ) -> Report:
-    """Check a member from the characteristic forces that each action causes in it.
+    """Check one section of a member from the characteristic forces of each action.
+
+    All forces must come from the same section. Do not mix the largest moment of
+    each action when they occur in different sections: moments with opposite
+    signs would cancel, and the result would be unsafe. If the critical section
+    is not obvious, check each candidate.
 
     Serves columns, truss bars, purlins and any other member. The function
     builds the normal ultimate combinations and applies ``check_forces`` to
@@ -169,11 +174,12 @@ def check_actions(
         _keep_worst(worst, checks, combination)
         left_out.update(dict.fromkeys(omissions))
     if not worst:
-        raise ValueError("the forces cancel out in every ultimate combination")
+        raise ValueError("the forces are zero or cancel out in every ultimate combination")
 
     reversed_moment = any({(axis, True), (axis, False)} <= signs for axis in _MOMENTS)
     if braced and reversed_moment and "lateral stability" in worst:
         left_out["lateral supports of both edges, needed because the moment changes sign"] = None
+    left_out["other sections: the forces of all actions must come from the same section"] = None
     left_out["self-weight, unless included in the given forces"] = None
     left_out.update(dict.fromkeys([_BEARING, "deflections and vibration"]))
     return Report(tuple(worst.values()), (*left_out, *_ALWAYS_OUT))
