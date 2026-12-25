@@ -4,7 +4,7 @@ import ast
 from collections.abc import Callable
 
 from strasio.core.report import Stage, Step
-from strasio.text.units import System, convert, number
+from strasio.text.units import MINUS, System, convert, number
 
 _GREEK = {
     "alpha": "α",
@@ -102,7 +102,7 @@ def _node(node: ast.expr, name: Callable[[str], str]) -> tuple[str, int]:
             return "π", _ATOM
         case ast.Name(id=identifier):
             text = name(identifier)
-            if text.startswith("\u2212"):
+            if text.startswith(MINUS):
                 return text, _SUM
             return text, _PRODUCT if "·" in text else _ATOM  # a power of ten is a product
         case ast.Call(func=ast.Name(id=function), args=arguments):
@@ -118,7 +118,10 @@ def _node(node: ast.expr, name: Callable[[str], str]) -> tuple[str, int]:
         case ast.BinOp(left=left, op=ast.Div(), right=right):
             return f"{_part(left, name, _PRODUCT)} / {_part(right, name, _POWER)}", _PRODUCT
         case ast.BinOp(left=left, op=ast.Add(), right=right):
-            return f"{_part(left, name, _SUM)} + {_part(right, name, _SUM)}", _SUM
+            added = _part(right, name, _SUM)
+            if added.startswith(MINUS):
+                added = f"({added})"
+            return f"{_part(left, name, _SUM)} + {added}", _SUM
         case ast.BinOp(left=left, op=ast.Sub(), right=right):
             return f"{_part(left, name, _SUM)} \u2212 {_part(right, name, _PRODUCT)}", _SUM
     raise ValueError(f"cannot write {ast.dump(node)}")
